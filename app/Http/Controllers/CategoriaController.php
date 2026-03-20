@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Validator;
+use App\Models\Categoria;
+use Illuminate\Http\Request;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Foundation\Bus\DispatchesJobs;
+use Illuminate\Foundation\Validations\ValidatesRequests;
+use Illuminate\Routing\Controller as BaseController;
+use Illuminate\Support\Facades\DB;
+use App\Http\Requests\EstadoRequest;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
+
+class CategoriaController extends Controller
+{
+    public function index()
+    {
+        
+        $userOnline = Auth::user();
+        $categorias = Categoria::leftJoin("estados", "estados.id", "categorias.estado_id")
+                                ->select(
+                                     "categorias.id"
+                                    ,"categorias.slug"
+                                    ,"categorias.descripcion"
+                                    ,"estados.descripcion as estado"
+                                )
+                                ->where("categorias.user_id", "=", $userOnline->id)->get();
+
+        return view('admin.categorias.index')->with('datos', $categorias);
+    }
+
+    public function create()
+    {
+        return view('admin.categorias.create');
+    }
+
+    public function store(EstadoRequest $request)
+    {
+            Categoria::insert([
+                'slug' => str_replace(" ", "-", $request['descripcion']),
+                'descripcion' => $request['descripcion'],
+                'estado_id' => $request['estado_id'],
+                'user_id' => $request['user_id'],
+                'created_at' => now(),
+                'updated_at' => now()               
+            ]);
+            
+            Session::flash('mensaje','Se ha agregado un nuevo Categoría: '. ucwords($request['descripcion']));
+            return redirect('categorias');            
+    }
+
+    public function edit($slug)
+    {
+        $categoria = Categoria::where("slug", "=", $slug)->first();
+
+        return view('admin.categorias.edit')->with('dato', $categoria);        
+    }
+
+    public function update(EstadoRequest $request)
+    {
+            Categoria::where('id', $request['id'])->update([
+                'slug' => str_replace(" ", "-", $request['descripcion']),
+                'descripcion' => $request['descripcion'],
+                'estado_id' => $request['estado_id'],
+                'updated_at' => now() 
+            ]);
+            
+            Session::flash('mensaje','Se ha modificado el Categoría: ' . ucwords($request['descripcion']));
+            return redirect('categorias');  
+    }
+}
