@@ -139,38 +139,9 @@ class MovimientoDetalleController extends Controller
             return redirect('movimientodetalles/mes/'.$periodo.'/'.$estado); 
     }
 
-    public function mes($periodo, $estado)
+    public function mes(string $periodo, int $estado)
     {
-
-        $user = Auth::user();
-
-        $operador = ($estado == 0) ? "!=": "=";
-        $estado = ($estado == 0) ? 0 : $estado;
-
-        $datoDetalles = MovimientoDetalle::leftJoin("estados", "estados.id", "movimiento_detalles.estado_id")
-                            ->leftJoin("movimientos", "movimientos.id", "movimiento_detalles.movimiento_id")
-                            ->leftJoin("categoria_gastos", "categoria_gastos.id", "movimientos.categoria_gasto_id")
-                            ->leftJoin("tipo_gastos", "tipo_gastos.id", "movimientos.tipo_gasto_id")
-							->leftJoin("medio_pagos", "medio_pagos.id", "movimientos.medio_pago_id")
-                            ->select(
-                                        "movimiento_detalles.*"
-                                        ,"estados.descripcion as estado_descripcion"
-                                        ,DB::Raw("CONCAT(movimientos.descripcion, COALESCE(CONCAT(' | ', movimiento_detalles.observacion), '')) as movimiento_descripcion")                                        
-                                        ,"categoria_gastos.descripcion as categoria_gasto_descripcion"
-                                        ,"tipo_gastos.descripcion as tipo_gasto_descripcion"
-										,"medio_pagos.descripcion as medio_pago_descripcion"
-                                    )
-                            ->where("movimiento_detalles.user_id", "=", $user->id)
-                            ->where("movimiento_detalles.periodo", "=", $periodo)
-							->where("movimiento_detalles.estado_id", $operador, $estado)
-							->where("movimientos.estado_id", "!=", 2)
-							->get();
-
-        return view('admin.movimientodetalles.mes')
-                    ->with('datoDetalles', $datoDetalles)
-                    ->with('user', $user)
-                    ->with('periodo', $periodo)
-                    ->with('estado', $estado);
+        return view('admin.movimientodetalles.mes', compact('periodo', 'estado'));
     }
 
     public function detalle($id, $tipo, $periodo)

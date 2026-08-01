@@ -25,6 +25,7 @@
 
 <!-- Bootstrap Css -->
 <link rel="stylesheet" href="{{URL('asset/css/bootstrap.min.css')}}">
+{{-- <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous"> --}}
 
 <!-- Sufia StyleShet -->
 <link rel="stylesheet" href="{{URL('asset/css/style.css')}}">
@@ -33,20 +34,6 @@
 
 <!-- Maheraj Template Color -->
 <link rel="stylesheet" href="{{URL('asset/css/color/color1.css')}}">
-<!--<link rel="stylesheet" href="asset/css/color/color2.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color3.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color4.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color5.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color6.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color7.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color8.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color9.css">-->
-<!--<link rel="stylesheet" href="asset/css/color/color10.css">-->
-
-<!--[if lt IE 9]>
-  <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.2/html5shiv.min.js"></script>
- <script src="https://oss.maxcdn.com/libs/respond.asset/js/1.4.2/respond.min.js"></script>
-<![endif]-->
 
 <!-- DataTables -->
 <link rel="stylesheet" href="{{ URL::asset('asset/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css') }}">

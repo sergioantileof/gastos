@@ -53,8 +53,8 @@ class TipoGastoController extends Controller
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
                 'user_id' => $request['user_id'],
-                'created_at' => date('Y-m-d H:i_s'),
-                'updated_at' => date('Y-m-d H:i_s')               
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')               
             ]);
             
             Session::flash('mensaje','Se ha agregado un nuevo Tipo de Gasto: ' . ucwords($request['descripcion']));
