@@ -131,43 +131,11 @@ class MovimientoController extends Controller
     }
 
     /**
-     * Antes: dos subconsultas correlacionadas de ingresos por cada período.
-     * Ahora: los ingresos se agregan una sola vez (CTE) y se unen por período.
+     * La vista monta el componente Livewire App\Livewire\Admin\Movimiento\Periodos.
      */
     public function periodos()
     {
-        $user = Auth::user();
-
-        $datos = DB::select("
-            WITH ing AS (
-                SELECT periodo_inicio AS periodo, SUM(total) AS total
-                FROM ingresos
-                WHERE user_id = ?
-                AND estado_id IN (1, 4)
-                GROUP BY periodo_inicio
-            )
-            SELECT
-                 md.periodo
-                ,SUM(md.total) AS total
-                ,SUM(md.user1_monto) AS user1
-                ,SUM(md.user2_monto) AS user2
-                ,SUM(md.user3_monto) AS user3
-                ,SUM(md.user4_monto) AS user4
-                ,SUM(md.user5_monto) AS user5
-                ,ing.total AS ingreso
-                ,ROUND(ing.total::numeric - SUM(md.user1_monto)::numeric, 0) AS saldo
-            FROM movimiento_detalles md
-            LEFT JOIN ing ON ing.periodo = md.periodo
-            WHERE md.periodo >= TO_CHAR(CURRENT_DATE + INTERVAL '-8 MONTH', 'YYYY-MM-01')::date
-            AND md.periodo <= TO_CHAR(CURRENT_DATE + INTERVAL '30 MONTH', 'YYYY-MM-01')::date
-            AND md.user_id = ?
-            GROUP BY md.periodo, ing.total
-            ORDER BY md.periodo
-        ", [$user->id, $user->id]);
-
-        return view('admin.movimientos.periodos')
-									->with('datos', $datos)
-									->with('user', $user);
+        return view('admin.movimientos.periodos');
     }
 
     /**

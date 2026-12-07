@@ -11,7 +11,7 @@ use App\Models\Movimiento;
 use App\Models\MovimientoDetalle;
 use App\Models\Proveedore;
 use App\Models\TipoGasto;
-use App\Models\UserAcceso;
+use App\Support\Participantes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -152,26 +152,7 @@ class Copiar extends Component
     #[Computed]
     public function participantes(): array
     {
-        $user = Auth::user();
-        $nombres = [1 => trim($user->name . ' (tú)')];
-
-        $invitados = UserAcceso::join('users', 'users.id', '=', 'user_accesos.user_invitado_id')
-            ->where('user_accesos.user_id', $user->id)
-            ->get(['user_accesos.campo', 'users.name', 'users.apellido']);
-
-        foreach ($invitados as $inv) {
-            if (preg_match('/^user([2-5])_monto$/', $inv->campo, $m)) {
-                $nombres[(int) $m[1]] = trim($inv->name . ' ' . $inv->apellido);
-            }
-        }
-
-        for ($u = 2; $u <= 5; $u++) {
-            $nombres[$u] ??= "Participante $u";
-        }
-
-        ksort($nombres);
-
-        return $nombres;
+        return Participantes::nombres(Auth::user());
     }
 
     private function mensajes(): array
