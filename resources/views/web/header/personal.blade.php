@@ -19,6 +19,9 @@
     </div>
 </section>
 @else
+{{-- La franja con imagen solo se muestra en las páginas públicas; en la app
+     (usuario conectado) cada vista tiene su propio título bajo la navegación. --}}
+@guest
 <section id="personal-area-min">
     <div class="personal-main">
         <div class="personal-single">
@@ -38,4 +41,5 @@
         </div>
     </div>
 </section>
+@endguest
 @endif

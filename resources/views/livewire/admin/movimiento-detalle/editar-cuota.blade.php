@@ -34,7 +34,7 @@
         .mec-nav span { color:#cbd5e1; }
 
         .mec-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
-        @media (min-width: 992px) { .mec-grid { grid-template-columns:minmax(0,1fr) 340px; } .mec-lateral { position:sticky; top:24px; } }
+        @media (min-width: 992px) { .mec-grid { grid-template-columns:minmax(0,1fr) 340px; } .mec-lateral { position:sticky; top:88px; } }
         .mec-card { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:22px 22px 24px; box-shadow:0 1px 2px rgba(16,24,40,.04); margin-bottom:20px; }
         .mec-card h2 { font-size:16px; font-weight:700; display:flex; align-items:center; gap:10px; margin-bottom:18px; }
         .mec-card h2 .fa { width:30px; height:30px; border-radius:8px; background:var(--acento-suave); color:var(--acento);

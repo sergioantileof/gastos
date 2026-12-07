@@ -27,7 +27,7 @@
         .mcp-badge--editado { background:#fef3c7; color:#92400e; }
 
         .mcp-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
-        @media (min-width: 992px) { .mcp-grid { grid-template-columns:minmax(0,1fr) 340px; } .mcp-lateral { position:sticky; top:24px; } }
+        @media (min-width: 992px) { .mcp-grid { grid-template-columns:minmax(0,1fr) 340px; } .mcp-lateral { position:sticky; top:88px; } }
 
         .mcp-card { background:#fff; border:1px solid var(--mcp-borde); border-radius:14px; padding:22px 22px 24px;
                     box-shadow:0 1px 2px rgba(16,24,40,.04); margin-bottom:20px; }
