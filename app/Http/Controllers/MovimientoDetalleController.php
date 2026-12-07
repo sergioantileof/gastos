@@ -81,11 +81,13 @@ class MovimientoDetalleController extends Controller
             'estado' => ['required', 'integer'],
             'periodo' => ['required', 'date'],
             'observacion' => ['nullable', 'string', 'max:255'],
-            'user1_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user2_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user3_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user4_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user5_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user1_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100', \App\Support\Participantes::reglaMaximo100(
+                fn () => array_map(fn ($u) => $request["user{$u}_porcentaje"], [1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5])
+            )],
+            'user2_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user3_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user4_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user5_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $montoCuota = $request['total'];

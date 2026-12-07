@@ -2,10 +2,12 @@
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@include('livewire.partials.reparto-js')
 <script data-cfasync="false">
 // Datos Alpine del formulario de cuota (definidos antes del componente).
 window.editarCuota = function (visiblesIniciales, original) {
     return {
+        ...window.repartoMixin,
         visibles: visiblesIniciales,
         original: original,
         colores: ['#4f46e5', '#0891b2', '#db2777', '#ea580c', '#16a34a'],

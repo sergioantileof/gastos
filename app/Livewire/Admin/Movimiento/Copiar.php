@@ -117,6 +117,13 @@ class Copiar extends Component
         // En este formulario los períodos son meses (AAAA-MM).
         $reglas['periodo_inicio'] = ['required', 'date_format:Y-m'];
         $reglas['periodo_termino'] = ['nullable', 'date_format:Y-m', 'after_or_equal:periodo_inicio'];
+        // El reparto no puede superar el 100%.
+        for ($u = 1; $u <= 5; $u++) {
+            $reglas["user{$u}_porcentaje"][] = 'max:100';
+        }
+        $reglas['user1_porcentaje'][] = Participantes::reglaMaximo100(
+            fn () => array_map(fn ($u) => $this->{"user{$u}_porcentaje"}, [1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5])
+        );
 
         $datos = $this->validate($reglas, $this->mensajes(), $this->atributos());
 
@@ -162,6 +169,7 @@ class Copiar extends Component
             'integer' => 'Debe ser un número entero.',
             'numeric' => 'Debe ser un número.',
             'min.numeric' => 'No puede ser negativo.',
+            'max.numeric' => 'No puede superar el 100%.',
             'between.numeric' => 'Debe estar entre :min y :max.',
             'max.string' => 'Máximo :max caracteres.',
             'exists' => 'La opción elegida no es válida.',

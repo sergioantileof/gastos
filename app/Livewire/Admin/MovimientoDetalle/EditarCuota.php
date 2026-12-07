@@ -120,16 +120,17 @@ class EditarCuota extends Component
             'total' => ['required', 'numeric', 'min:0'],
             'estado_id' => ['required', 'integer', 'exists:estados,id', 'not_in:2'],
             'observacion' => ['nullable', 'string', 'max:255'],
-            'user1_porcentaje' => ['required', 'numeric', 'min:0'],
-            'user2_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user3_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user4_porcentaje' => ['nullable', 'numeric', 'min:0'],
-            'user5_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user1_porcentaje' => ['required', 'numeric', 'min:0', 'max:100', Participantes::reglaMaximo100(fn () => $this->porcentajes())],
+            'user2_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user3_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user4_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'user5_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'aplicarSiguientes' => ['boolean'],
         ], [
             'required' => 'Este campo es obligatorio.',
             'numeric' => 'Debe ser un número.',
             'min.numeric' => 'No puede ser negativo.',
+            'max.numeric' => 'No puede superar el 100%.',
             'max.string' => 'Máximo :max caracteres.',
             'exists' => 'La opción elegida no es válida.',
             'not_in' => 'Para eliminar una cuota usa la pantalla del gasto.',
@@ -180,6 +181,11 @@ class EditarCuota extends Component
             $columnas["user{$u}_monto"] = Helpers::distruyeGasto($total, $p, true);
         }
         return $columnas;
+    }
+
+    private function porcentajes(): array
+    {
+        return array_map(fn ($u) => $this->{"user{$u}_porcentaje"}, [1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5]);
     }
 
     #[Computed]

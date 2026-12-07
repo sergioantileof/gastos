@@ -35,4 +35,18 @@ class Participantes
 
         return $nombres;
     }
+
+    /**
+     * Regla de validación: la suma de los porcentajes de los 5 participantes
+     * no puede superar el 100%. $valores devuelve [1 => %, ..., 5 => %].
+     */
+    public static function reglaMaximo100(callable $valores): \Closure
+    {
+        return function (string $atributo, $valor, \Closure $fallar) use ($valores) {
+            $suma = round(array_sum(array_map(fn ($v) => is_numeric($v) ? (float) $v : 0, $valores())), 2);
+            if ($suma > 100) {
+                $fallar('El reparto suma ' . rtrim(rtrim(number_format($suma, 2, ',', '.'), '0'), ',') . '%: no puede superar el 100%.');
+            }
+        };
+    }
 }

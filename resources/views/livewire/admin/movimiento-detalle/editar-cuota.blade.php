@@ -210,12 +210,14 @@
                             </div>
                             <div class="rango">
                                 <input type="range" min="0" max="100" step="1" aria-label="Porcentaje de {{ $nombre }}"
-                                       wire:model="user{{ $u }}_porcentaje" value="{{ $this->{'user'.$u.'_porcentaje'} }}">
+                                       :value="pct({{ $u }})" @input="ajustar({{ $u }}, $event.target.value)"
+                                       value="{{ (float) $this->{'user'.$u.'_porcentaje'} }}">
                             </div>
                             <div class="mec-pct">
                                 <input type="number" min="0" step="any" inputmode="decimal" aria-label="% {{ $nombre }}" name="user{{ $u }}_porcentaje"
                                        class="mec-input @error('user'.$u.'_porcentaje') is-error @enderror"
-                                       wire:model="user{{ $u }}_porcentaje" value="{{ $this->{'user'.$u.'_porcentaje'} }}">
+                                       max="100" wire:model="user{{ $u }}_porcentaje" @input="ajustar({{ $u }}, $event.target.value)"
+                                       value="{{ $this->{'user'.$u.'_porcentaje'} }}">
                                 <span>%</span>
                             </div>
                             <div class="mec-monto" x-text="clp(montoUsuario({{ $u }}))"></div>
@@ -230,9 +232,12 @@
                     </template>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px">
-                    <span :style="`color:${suma() === 100 ? 'var(--ok)' : 'var(--alerta)'}`">
-                        <i class="fa" :class="suma() === 100 ? 'fa-check-circle' : 'fa-info-circle'"></i>
-                        <span x-text="suma() === 100 ? 'El reparto suma 100%' : 'El reparto suma ' + suma().toLocaleString('es-CL') + '%'"></span>
+                    <span :style="`color:${sumaTotal() > 100 ? 'var(--error)' : (sumaTotal() === 100 ? 'var(--ok)' : 'var(--alerta)')}`">
+                        <i class="fa" :class="sumaTotal() > 100 ? 'fa-exclamation-circle' : (sumaTotal() === 100 ? 'fa-check-circle' : 'fa-info-circle')"></i>
+                        <span x-text="sumaTotal() > 100
+                            ? 'El reparto suma ' + sumaTotal().toLocaleString('es-CL') + '%: no puede superar el 100%'
+                            : (sumaTotal() === 100 ? 'El reparto suma 100%' : 'El reparto suma ' + sumaTotal().toLocaleString('es-CL') + '%')"></span>
+                        <button type="button" class="mec-link" x-show="sumaTotal() > 100" x-cloak @click="ajustarA100()" style="margin-left:6px">Ajustar a 100%</button>
                     </span>
                     <button type="button" class="mec-link" x-show="visibles.length < 5" @click="agregarParticipante()"><i class="fa fa-plus"></i> Agregar participante</button>
                 </div>

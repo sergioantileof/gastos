@@ -2,11 +2,13 @@
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@include('livewire.partials.reparto-js')
 <script>
 // Datos Alpine del formulario de copia. Es una función global definida antes
 // del componente, así x-data la encuentra sin depender del orden de carga.
 window.copiarMovimiento = function (visiblesIniciales, original) {
     return {
+        ...window.repartoMixin,
         visibles: visiblesIniciales,
         original: original,
         terminoAuto: true,

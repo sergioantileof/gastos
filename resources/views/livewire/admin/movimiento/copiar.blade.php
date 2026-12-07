@@ -290,12 +290,14 @@
                             </div>
                             <div class="mcp-rango">
                                 <input type="range" min="0" max="100" step="1" aria-label="Porcentaje de {{ $nombre }}"
-                                       wire:model="user{{ $u }}_porcentaje" value="{{ $this->{'user'.$u.'_porcentaje'} }}">
+                                       :value="pct({{ $u }})" @input="ajustar({{ $u }}, $event.target.value)"
+                                       value="{{ (float) $this->{'user'.$u.'_porcentaje'} }}">
                             </div>
                             <div class="mcp-pct">
                                 <input type="number" min="0" step="any" inputmode="decimal" aria-label="% {{ $nombre }}" name="user{{ $u }}_porcentaje"
                                        class="mcp-input @error('user'.$u.'_porcentaje') is-error @enderror"
-                                       wire:model="user{{ $u }}_porcentaje" value="{{ $this->{'user'.$u.'_porcentaje'} }}">
+                                       max="100" wire:model="user{{ $u }}_porcentaje" @input="ajustar({{ $u }}, $event.target.value)"
+                                       value="{{ $this->{'user'.$u.'_porcentaje'} }}">
                                 <span>%</span>
                             </div>
                             <div class="mcp-monto">
@@ -313,11 +315,12 @@
                     </template>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-                    <div class="mcp-estado-suma" :style="`color:${sumaPorcentajes() === 100 ? 'var(--mcp-ok)' : 'var(--mcp-alerta)'}`">
-                        <i class="fa" :class="sumaPorcentajes() === 100 ? 'fa-check-circle' : 'fa-info-circle'"></i>
-                        <span x-text="sumaPorcentajes() === 100
-                            ? 'El reparto suma 100%'
-                            : 'El reparto suma ' + sumaPorcentajes().toLocaleString('es-CL') + '% (no es obligatorio que sume 100%)'"></span>
+                    <div class="mcp-estado-suma" :style="`color:${sumaTotal() > 100 ? 'var(--mcp-error)' : (sumaTotal() === 100 ? 'var(--mcp-ok)' : 'var(--mcp-alerta)')}`">
+                        <i class="fa" :class="sumaTotal() > 100 ? 'fa-exclamation-circle' : (sumaTotal() === 100 ? 'fa-check-circle' : 'fa-info-circle')"></i>
+                        <span x-text="sumaTotal() > 100
+                            ? 'El reparto suma ' + sumaTotal().toLocaleString('es-CL') + '%: no puede superar el 100%'
+                            : (sumaTotal() === 100 ? 'El reparto suma 100%' : 'El reparto suma ' + sumaTotal().toLocaleString('es-CL') + '% (no es obligatorio que sume 100%)')"></span>
+                        <button type="button" class="mcp-link" x-show="sumaTotal() > 100" x-cloak @click="ajustarA100()" style="margin-left:6px">Ajustar a 100%</button>
                     </div>
                     <button type="button" class="mcp-link" x-show="visibles.length < 5" @click="agregarParticipante()">
                         <i class="fa fa-plus"></i> Agregar participante
