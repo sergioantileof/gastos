@@ -22,23 +22,20 @@ class Helpers
 
     public static function distruyeGasto($Total, $Porcentaje, $Obligatorio = false){
 
-        $totalCalculado = 0;
-        $Total = $Total;
-        $PorcentajeFactor = ($Porcentaje/100);
-
-        if( ( empty($Porcentaje) ) && ($Porcentaje == 0) ){
-            $totalCalculado = 0;
+        // Vacío, null o no numérico = sin participación (antes '' / 100
+        // lanzaba TypeError en PHP 8).
+        if (!is_numeric($Porcentaje) || (float) $Porcentaje <= 0) {
+            return 0;
         }
 
-        if( ( !empty($Porcentaje) ) && ($Porcentaje > 100) ){
-            $totalCalculado = $Total;
+        $Porcentaje = (float) $Porcentaje;
+        $Total = (float) $Total;
+
+        if ($Porcentaje > 100) {
+            return $Total;
         }
 
-        if( ( !empty($Porcentaje) ) && ($Porcentaje <= 100) ){
-            $totalCalculado = ceil($Total * $PorcentajeFactor);
-        }
-
-        return $totalCalculado;
+        return ceil($Total * ($Porcentaje / 100));
 
     }
 

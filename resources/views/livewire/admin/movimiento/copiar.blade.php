@@ -118,18 +118,25 @@
     <div class="mcp-top">
         <div>
             <a href="{{ url('movimientos') }}" class="mcp-volver"><i class="fa fa-arrow-left"></i> Movimientos</a>
-            <h1>Copiar movimiento</h1>
-            <p class="mcp-sub" style="margin-bottom:0">
-                Basado en <strong>{{ ucwords($original['descripcion']) }}</strong>.
-                Revisa los datos y crea el nuevo gasto.
-            </p>
+            @if($modo === 'crear')
+                <h1>Nuevo gasto</h1>
+                <p class="mcp-sub" style="margin-bottom:0">Las cuotas se generan solas según el plazo.</p>
+            @else
+                <h1>Copiar movimiento</h1>
+                <p class="mcp-sub" style="margin-bottom:0">
+                    Basado en <strong>{{ ucwords($original['descripcion']) }}</strong>.
+                    Revisa los datos y crea el nuevo gasto.
+                </p>
+            @endif
         </div>
-        <span class="mcp-badge mcp-badge--editado" wire:dirty><i class="fa fa-pencil"></i> Cambios respecto al original</span>
+        @if($modo !== 'crear')
+            <span class="mcp-badge mcp-badge--editado" wire:dirty><i class="fa fa-pencil"></i> Cambios respecto al original</span>
+        @endif
     </div>
 
     {{-- Con Livewire activo, wire:submit evita el envío normal. Sin JavaScript, el
          formulario se envía a movimientos/copiarStore como antes. --}}
-    <form wire:submit="guardar" method="POST" action="{{ url('movimientos/copiarStore') }}" novalidate>
+    <form wire:submit="guardar" method="POST" action="{{ url($modo === 'crear' ? 'movimientos/store' : 'movimientos/copiarStore') }}" novalidate>
     @csrf
     <div class="mcp-grid">
 
@@ -159,7 +166,7 @@
                                    class="mcp-input @error('total') is-error @enderror" name="total" wire:model="total" value="{{ $total }}">
                         </div>
                         @error('total') <div class="mcp-error"><i class="fa fa-exclamation-circle"></i> {{ $message }}</div> @enderror
-                        <div class="mcp-ayuda" x-show="Number($wire.total) !== original.total" x-cloak>
+                        <div class="mcp-ayuda" x-show="original.total > 0 && Number($wire.total) !== original.total" x-cloak>
                             Original: <span x-text="clp(original.total)"></span>
                         </div>
                     </div>
@@ -363,12 +370,12 @@
             @endif
 
             <button type="submit" class="mcp-btn mcp-btn--primario" wire:loading.attr="disabled" wire:target="guardar">
-                <span wire:loading.remove wire:target="guardar"><i class="fa fa-clone"></i> Crear copia</span>
+                <span wire:loading.remove wire:target="guardar">@if($modo === 'crear')<i class="fa fa-check"></i> Crear gasto @else<i class="fa fa-clone"></i> Crear copia @endif</span>
                 <span wire:loading wire:target="guardar"><i class="fa fa-spinner fa-spin"></i> Guardando…</span>
             </button>
             <button type="button" class="mcp-btn mcp-btn--secundario" wire:click="restablecer" wire:loading.attr="disabled"
-                    wire:confirm="¿Volver a los valores del movimiento original?">
-                <i class="fa fa-undo"></i> Restablecer valores originales
+                    wire:confirm="{{ $modo === 'crear' ? '¿Limpiar el formulario?' : '¿Volver a los valores del movimiento original?' }}">
+                <i class="fa fa-undo"></i> {{ $modo === 'crear' ? 'Limpiar formulario' : 'Restablecer valores originales' }}
             </button>
             <div class="mcp-atajo"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> para guardar</div>
         </aside>

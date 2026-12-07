@@ -1,91 +1,54 @@
-@section('titulo', 'Proveedores')
+@section('titulo', 'Productos')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
 <div class="container">
-    <div class="row">
-
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
-        </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-          <div class="card">
-            <div class="card-header" style="padding: 15px;">
-              <div class="row justify-content-between">
-                  <div class="col-lg-5">
-                    <h3 class="card-title">Listado Productos</h3>  
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('productos/create') }}" type="button" class="btn btn-secondary">
-                      Agregar Producto
-                    </a>
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('compras') }}" type="button" class="btn btn-secondary">
-                      Compras
-                    </a>
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('categorias') }}" type="button" class="btn btn-secondary">
-                      Categorías
-                    </a>
-                  </div>
-              </div>
-            </div>
-
-            <!-- /.card-header -->
-            <div class="card-body">
-              <table id="TablaListado" class="table table-bordered table-striped">
-                <thead>
-                <tr>
-                  <th>Id</th>
-                  <th>Descripción</th>
-                  <th>Categoría</th>
-                  <th>Proveedor</th>
-                  <th>Precio</th>
-                  <th>Estado</th>
-                  <th>Edit</th>
-                 </tr>
-                </thead>
-                <tbody>
-               @foreach( $datos as $dato )
-                <tr>
-                  <td>{{ ucwords($dato->id) }}</td>
-                  <td>{{ ucwords($dato->descripcion) }}</td>
-                  <td>{{ ucwords($dato->categoria) }}</td>
-                  <td>{{ ucwords($dato->proveedor) }}</td>
-                  <td>{{ number_format($dato->precio, 0, ',', '.') }}</td>
-                  <td>{{ ucwords($dato->estado) }}</td>
-                  <td>
-                    <a href="{{ url('productos/edit/'.$dato->slug) }}" title="Post: Editar">
-                      <i class="fa fa-edit"></i>
-                    </a> 
-                  </td>
-                </tr>
-               @endforeach
-                </tbody>
-                <tfoot>
-                <tr>
-                  <th>Id</th>
-                  <th>Descripción</th>
-                  <th>Categoría</th>
-                  <th>Proveedor</th>
-                  <th>Precio</th>
-                  <th>Estado</th>
-                  <th>Edit</th>
-                </tr>
-                </tfoot>
-              </table>
-            </div>
-            <!-- /.card-body -->
-          </div>
-        </div><!-- /.container-fluid -->
-
-    </div>
+    <x-ui.pagina titulo="Productos" subtitulo="{{ $datos->count() }} productos para tus listas de compras.">
+        <x-slot:acciones>
+            <a href="{{ url('categorias') }}" class="ui-btn"><i class="fa fa-folder-o"></i> Categorías</a>
+            <a href="{{ url('compras') }}" class="ui-btn"><i class="fa fa-shopping-cart"></i> Compras</a>
+            <a href="{{ url('productos/create') }}" class="ui-btn ui-btn--primario"><i class="fa fa-plus"></i> Nuevo producto</a>
+        </x-slot:acciones>
+        <x-ui.panel>
+            @if($datos->isEmpty())
+                <x-ui.vacio icono="fa-cube" titulo="Aún no tienes productos">
+                    <a href="{{ url('productos/create') }}" class="ui-link">Crear el primero</a>
+                </x-ui.vacio>
+            @else
+                <x-ui.tabla buscar="Buscar producto, categoría o proveedor…">
+                    <table class="ui-tabla ui-tabla--tarjetas">
+                        <thead>
+                        <tr>
+                            <th data-ordenar>Producto</th>
+                            <th data-ordenar>Categoría</th>
+                            <th data-ordenar>Proveedor</th>
+                            <th data-ordenar="numero" class="num">Precio</th>
+                            <th data-ordenar>Estado</th>
+                            <th class="fin"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($datos as $dato)
+                            <tr>
+                                <td class="ui-celda-principal">
+                                    <a href="{{ url('productos/edit/' . $dato->slug) }}" class="ui-principal">{{ ucwords($dato->descripcion) }}</a>
+                                </td>
+                                <td data-label="Categoría"><span class="ui-tag">{{ ucwords($dato->categoria ?? '—') }}</span></td>
+                                <td data-label="Proveedor">{{ ucwords($dato->proveedor ?? '—') }}</td>
+                                <td data-label="Precio" class="num" data-valor="{{ (float) $dato->precio }}"><strong>${{ number_format((float) $dato->precio, 0, ',', '.') }}</strong></td>
+                                <td data-label="Estado"><span class="ui-tag">{{ ucwords($dato->estado ?? '—') }}</span></td>
+                                <td class="fin">
+                                    <div class="ui-iconos">
+                                        <a href="{{ url('productos/edit/' . $dato->slug) }}" class="ui-icono" title="Editar"><i class="fa fa-pencil"></i></a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </x-ui.tabla>
+            @endif
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

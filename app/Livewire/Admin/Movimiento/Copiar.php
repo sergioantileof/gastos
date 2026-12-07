@@ -20,13 +20,18 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Copia de un movimiento: precarga los datos del original y crea uno nuevo
+ * Alta de un movimiento: nuevo (movimientos/create) o copia de otro
+ * (movimientos/copiar/{id}, que precarga los datos del original).
  * con sus cuotas. Ruta: movimientos/copiar/{id}
  */
 class Copiar extends Component
 {
     #[Locked]
-    public int $movimientoId;
+    public ?int $movimientoId = null;
+
+    /** 'crear' o 'copiar'. */
+    #[Locked]
+    public string $modo = 'copiar';
 
     /** Datos del movimiento original, solo para mostrar. */
     #[Locked]
@@ -54,16 +59,38 @@ class Copiar extends Component
     public $user4_porcentaje = '';
     public $user5_porcentaje = '';
 
-    public function mount(int $movimiento): void
+    public function mount(?int $movimiento = null): void
     {
-        $this->cargar($movimiento);
+        if ($movimiento === null) {
+            $this->modo = 'crear';
+            $this->valoresIniciales();
+        } else {
+            $this->cargar($movimiento);
+        }
     }
 
-    /** Vuelve a los valores del movimiento original. */
+    /** Vuelve a los valores del movimiento original (o limpia el formulario). */
     public function restablecer(): void
     {
-        $this->cargar($this->movimientoId);
+        $this->modo === 'crear' ? $this->valoresIniciales() : $this->cargar($this->movimientoId);
         $this->resetValidation();
+    }
+
+    /** Valores por defecto de un gasto nuevo. */
+    private function valoresIniciales(): void
+    {
+        $this->original = ['descripcion' => '', 'total' => 0.0, 'plazo' => 1, 'periodo_inicio' => now()->format('Y-m')];
+        $this->descripcion = '';
+        $this->total = '';
+        $this->plazo = '1';
+        $this->dia_vence = (string) now()->day;
+        $this->fecha = now()->format('Y-m-d');
+        $this->periodo_inicio = now()->format('Y-m');
+        $this->periodo_termino = now()->format('Y-m');
+        $this->tipo_gasto_id = $this->categoria_gasto_id = $this->proveedor_id = $this->medio_pago_id = '';
+        $this->estado_id = '1';
+        $this->user1_porcentaje = '100';
+        $this->user2_porcentaje = $this->user3_porcentaje = $this->user4_porcentaje = $this->user5_porcentaje = '';
     }
 
     private function cargar(int $id): void
@@ -126,13 +153,16 @@ class Copiar extends Component
         );
 
         $datos = $this->validate($reglas, $this->mensajes(), $this->atributos());
+        // Livewire no pasa por el middleware ConvertEmptyStringsToNull:
+        // un campo vacío llega como '' y debe guardarse como NULL.
+        $datos = array_map(fn ($v) => $v === '' ? null : $v, $datos);
 
         $datos['periodo_inicio'] .= '-01';
         $datos['periodo_termino'] = $datos['periodo_termino'] ? $datos['periodo_termino'] . '-01' : null;
 
         app(CrearMovimiento::class)->ejecutar($datos, Auth::id());
 
-        Session::flash('mensaje', 'Se ha copiado el Movimiento: ' . ucwords($datos['descripcion']));
+        Session::flash('mensaje', ($this->modo === 'crear' ? 'Se ha agregado un nuevo Movimiento: ' : 'Se ha copiado el Movimiento: ') . ucwords($datos['descripcion']));
 
         return $this->redirect(url('movimientos'));
     }

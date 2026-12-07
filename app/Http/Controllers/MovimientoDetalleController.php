@@ -52,9 +52,13 @@ class MovimientoDetalleController extends Controller
 
         $datoDetalles = MovimientoDetalle::where("movimiento_detalles.user_id", "=", $user->id)
                             ->where("movimiento_detalles.movimiento_id", "=", $id)
-                            ->where("movimiento_detalles.periodo", ">=", $mesActual)
+                            // ?todas=1 muestra también las cuotas de meses pasados.
+                            ->when(! request()->boolean('todas'), fn ($q) => $q->where("movimiento_detalles.periodo", ">=", $mesActual))
 							->where("movimiento_detalles.estado_id", "!=", 2)
+                            ->orderBy("movimiento_detalles.periodo")
                             ->get();
+
+        abort_unless($datos, 404);
 
         return view('admin.movimientodetalles.index')
                         ->with('datos', $datos)
@@ -301,6 +305,17 @@ class MovimientoDetalleController extends Controller
         ]);
 
         $movimiento = $this->movimientoDelUsuario($request['movimiento_id']);
+
+        // El reparto de cada cuota no puede superar el 100%.
+        foreach ($request['IdDetMov'] as $m => $idDetalle) {
+            $suma = 0;
+            for ($u = 1; $u <= 5; $u++) {
+                $suma += (float) ($request["user{$u}_porcentaje"][$m] ?? 0);
+            }
+            if (round($suma, 2) > 100) {
+                return back()->withInput()->withErrors(['total' => 'El reparto de una de las cuotas suma ' . round($suma, 2) . '%: no puede superar el 100%.']);
+            }
+        }
 
         DB::transaction(function () use ($request, $movimiento) {
 			foreach ($request['IdDetMov'] as $m => $idDetalle) {

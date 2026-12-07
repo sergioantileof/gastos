@@ -1,59 +1,24 @@
-@section('titulo', 'Estados')
+@section('titulo', 'Medio de pago')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
 <div class="container">
-    <div class="row">
-
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
-        </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-
-          <div class="card-body">
-
-                <div class="card-body">
-
-                  <div class="form-group">
-                      <label for="id">Id</label>
-                      <p>{{ucwords($dato->id)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="descripcion">Descripción</label>
-                      <p>{{ucwords($dato->descripcion)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="estado_id">Estado</label>
-                      <p>{{ucwords($dato->estado_id)}}</p>
-                  </div>                  
-                  <div class="form-group">
-                      <label for="created_at">Fecha Cración</label>
-                      <p>{{ucwords($dato->created_at)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="created_at">Fecha Actualización</label>
-                      <p>{{ucwords($dato->updated_at)}}</p>
-                  </div>
-
-                </div>
-
-              <div class="row justify-content-between">
-                  <div class="col-lg-6 text-center">
-                    <a href="{{ url('mediopagos') }}" type="button" class="btn btn-secondary">
-                      Listado de Medio Pagos
-                    </a> 
-                  </div>
-              </div>        
-            </form>
-          </div>
-
-        </div><!-- /.container-fluid -->
-
-    </div>
+    <x-ui.pagina titulo="{{ ucwords($dato->descripcion) }}" subtitulo="Medio de pago" volver="{{ url('mediopagos') }}" volver-texto="Medios de pago">
+        
+        <x-slot:acciones>
+            <a href="{{ url('mediopagos/edit/' . $dato->slug) }}" class="ui-btn ui-btn--primario"><i class="fa fa-pencil"></i> Editar</a>
+        </x-slot:acciones>
+        
+        <x-ui.panel class="ui-form">
+            <div class="ui-panel-cuerpo">
+                <dl class="ui-datos">
+                    <x-ui.dato etiqueta="Descripción">{{ ucwords($dato->descripcion) }}</x-ui.dato>
+                    <x-ui.dato etiqueta="Estado"><x-ui.estado :id="$dato->estado_id" /></x-ui.dato>
+                    <x-ui.dato etiqueta="Creado">{{ optional($dato->created_at)->format('d-m-Y H:i') ?? '—' }}</x-ui.dato>
+                    <x-ui.dato etiqueta="Actualizado">{{ optional($dato->updated_at)->format('d-m-Y H:i') ?? '—' }}</x-ui.dato>
+                </dl>
+            </div>
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

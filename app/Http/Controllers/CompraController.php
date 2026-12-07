@@ -47,16 +47,17 @@ class CompraController extends Controller
                 'estado_id' => ['required', 'integer', 'exists:estados,id'],
             ]);
 
-            Compra::insert([
+            $compraId = Compra::insertGetId([
                 'fecha' => $request['fecha'],
                 'proveedor_id' => $request['proveedor_id'],
                 'estado_id' => $request['estado_id'],
                 'user_id' => Auth::id(),
                 'created_at' => now(),
-                'updated_at' => now()               
+                'updated_at' => now()
             ]);
-            
-            Session::flash('mensaje','Se ha agregado una nueva Compra.');
-            return redirect('compras');            
+
+            // Se va directo a agregar los productos de la compra.
+            Session::flash('mensaje','Se ha creado la compra. Agrega sus productos.');
+            return redirect('comprasDetalles/create/' . $compraId);            
     }
 }

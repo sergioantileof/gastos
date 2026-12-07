@@ -3,77 +3,48 @@
 @section('contenido')
 @include('web.header.nav-admin')
 <div class="container">
-    <div class="row">
+    <x-ui.pagina titulo="Proveedores" subtitulo="{{ $datos->count() }} en total">
+        <x-slot:acciones>
+            <a href="{{ url('proveedores/create') }}" class="ui-btn ui-btn--primario"><i class="fa fa-plus"></i> Nuevo proveedor</a>
+        </x-slot:acciones>
 
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
-        </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-          <div class="card">
-            <div class="card-header" style="padding: 15px;">
-              <div class="row justify-content-between">
-                  <div class="col-lg-5">
-                    <h3 class="card-title">Listado Proveedores</h3>  
-                  </div>
-                  <div class="col-lg-6 text-right">
-                    <a href="{{ url('proveedores/create') }}" type="button" class="btn btn-secondary">
-                      Nuevo
-                    </a>
-                  </div>
-              </div>
-            </div>
-
-            <!-- /.card-header -->
-            <div class="card-body">
-              <table id="TablaListado" class="table table-bordered table-striped">
-                <thead>
-                <tr>
-                  <th>Id</th>
-                  <th>Descripción</th>
-                  <th>estado</th>
-                  <th>Edit</th>
-                  <th>Ver</th>
-                 </tr>
-                </thead>
-                <tbody>
-               @foreach( $datos as $dato )
-                <tr>
-                  <td>{{ ucwords($dato->id) }}</td>
-                  <td>{{ ucwords($dato->descripcion) }}</td>
-                  <td>{{ ucwords($dato->estado_id) }}</td>
-                  <td>
-                    <a href="{{ url('proveedores/edit/'.$dato->slug) }}" title="Post: Editar">
-                      <i class="fa fa-edit"></i>
-                    </a> 
-                  </td>
-                  <td>
-                    <a href="{{ url('proveedores/show/'.$dato->slug) }}" title="Post: Editar">
-                      <i class="fa fa-eye"></i>
-                    </a> 
-                  </td> 
-                </tr>
-               @endforeach
-                </tbody>
-                <tfoot>
-                <tr>
-                  <th>Id</th>
-                  <th>Descripción</th>
-                  <th>estado</th>
-                  <th>Edit</th>
-                  <th>Ver</th>
-                </tr>
-                </tfoot>
-              </table>
-            </div>
-            <!-- /.card-body -->
-          </div>
-        </div><!-- /.container-fluid -->
-
-    </div>
+        <x-ui.panel>
+            @if($datos->isEmpty())
+                <x-ui.vacio icono="fa-building-o" titulo="Aún no hay proveedores">
+                    <a href="{{ url('proveedores/create') }}" class="ui-link">Crear el primero</a>
+                </x-ui.vacio>
+            @else
+                <x-ui.tabla buscar="Buscar proveedores…">
+                    <table class="ui-tabla ui-tabla--tarjetas">
+                        <thead>
+                        <tr>
+                            <th data-ordenar>Descripción</th>
+                            <th data-ordenar>Estado</th>
+                            <th data-ordenar="numero">Actualizado</th>
+                            <th class="fin"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($datos as $dato)
+                            <tr>
+                                <td class="ui-celda-principal">
+                                    <a href="{{ url('proveedores/show/' . $dato->slug) }}" class="ui-principal">{{ ucwords($dato->descripcion) }}</a>
+                                </td>
+                                <td data-label="Estado"><x-ui.estado :id="$dato->estado_id" /></td>
+                                <td data-label="Actualizado" data-valor="{{ optional($dato->updated_at)->timestamp ?? 0 }}">{{ optional($dato->updated_at)->format('d-m-Y') ?? '—' }}</td>
+                                <td class="fin">
+                                    <div class="ui-iconos">
+                                        <a href="{{ url('proveedores/show/' . $dato->slug) }}" class="ui-icono" title="Ver"><i class="fa fa-eye"></i></a>
+                                        <a href="{{ url('proveedores/edit/' . $dato->slug) }}" class="ui-icono" title="Editar"><i class="fa fa-pencil"></i></a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </x-ui.tabla>
+            @endif
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

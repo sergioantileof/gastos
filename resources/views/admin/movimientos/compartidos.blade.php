@@ -1,94 +1,54 @@
-@section('titulo', 'Detalle Movimientos')
+@section('titulo', 'Compartidos conmigo')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@php
+    $n = (int) filter_var($campo, FILTER_SANITIZE_NUMBER_INT);
+    $pct = "user{$n}_porcentaje";
+    $clp = fn ($v) => '$' . number_format((float) $v, 0, ',', '.');
+    $filas = collect($datoDetalles);
+    $meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+@endphp
 <div class="container">
-    <div class="row">
-
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
+    <x-ui.pagina titulo="Compartidos conmigo" subtitulo="Gastos de {{ $meses[now()->month - 1] }} en los que alguien te incluyó en el reparto.">
+        <div class="ui-kpis ui-kpis--3">
+            <div class="ui-kpi ui-kpi--oscuro"><span>Tu parte este mes</span><strong>{{ $clp($filas->sum($campo)) }}</strong></div>
+            <div class="ui-kpi"><span>Gastos compartidos</span><strong>{{ $filas->count() }}</strong></div>
+            <div class="ui-kpi"><span>Total de esos gastos</span><strong>{{ $clp($filas->sum('total')) }}</strong></div>
         </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-          <div class="card">
-            <div class="card-header" style="padding: 15px;">
-              <div class="row justify-content-between">
-                  <div class="col-lg-6">
-                    <h3 class="card-title">Detalle Movimientos</h3>  
-                  </div>
-                  <div class="col-lg-6 text-right">
-                    <a href="{{ url('movimientos') }}" type="button" class="btn btn-secondary">
-                      Listado Movimientos
-                    </a>
-                  </div>
-              </div>
-            </div>
-
-            <!-- /.card-header -->
-            <div class="card-body">
-              <table id="TablaListado" class="table table-bordered table-striped">
-                <thead>
-                <tr>
-                  <th>Descripción</th>
-                  <th>Período</th>
-                  <th>Total</th>
-                  <th>%</th>
-                  <th>Monto</th>
-                  <th>Estado</th>
-                 </tr>
-                </thead>
-                <tbody>
-               @foreach( $datoDetalles as $datoDetalle )
-                <tr>
-                  <td>{{ ucwords($datoDetalle->descripcion) }}</td>
-                  <td>{{ ucwords($datoDetalle->periodo) }}</td>
-                  <td>{{ number_format($datoDetalle->total, 0, ',', '.') }}</td>
-                  <td>
-                    @if( $campo == "user2_monto" )
-                      {{ number_format($datoDetalle->user2_porcentaje, 0, ',', '.') }}
-                    @elseif( $campo == "user3_monto" )
-                      {{ number_format($datoDetalle->user3_porcentaje, 0, ',', '.') }}
-                    @elseif( $campo == "user4_monto" )
-                      {{ number_format($datoDetalle->user4_porcentaje, 0, ',', '.') }}
-                    @elseif( $campo == "user5_monto" )
-                      {{ number_format($datoDetalle->user5_porcentaje, 0, ',', '.') }}                                            
-                    @endif
-                  </td>
-                  <td>
-                    @if( $campo == "user2_monto" )
-                      {{ number_format($datoDetalle->user2_monto, 0, ',', '.') }}
-                    @elseif( $campo == "user3_monto" )
-                      {{ number_format($datoDetalle->user3_monto, 0, ',', '.') }}
-                    @elseif( $campo == "user4_monto" )
-                      {{ number_format($datoDetalle->user4_monto, 0, ',', '.') }}
-                    @elseif( $campo == "user5_monto" )
-                      {{ number_format($datoDetalle->user5_monto, 0, ',', '.') }}
-                    @endif
-                  </td>
-                  <td>{{ ucwords($datoDetalle->estado_descripcion)}}</td>
-                </tr>
-               @endforeach
-                </tbody>
-                <tfoot>
-                <tr>
-                  <th>Descripción</th>
-                  <th>Período</th>
-                  <th>Total</th>
-                  <th>%</th>
-                  <th>Monto</th>
-                  <th>Estado</th>
-                </tr>
-                </tfoot>
-              </table>
-            </div>
-            <!-- /.card-body -->
-          </div>
-        </div><!-- /.container-fluid -->
-
-    </div>
+        <x-ui.panel>
+            @if($filas->isEmpty())
+                <x-ui.vacio icono="fa-share-alt" titulo="Nadie ha compartido gastos contigo este mes">
+                    Cuando alguien te invite y te incluya en el reparto de un gasto, aparecerá aquí.
+                </x-ui.vacio>
+            @else
+                <x-ui.tabla buscar="Buscar gasto…">
+                    <table class="ui-tabla ui-tabla--tarjetas">
+                        <thead>
+                        <tr>
+                            <th data-ordenar>Gasto</th>
+                            <th data-ordenar="numero" class="num">Total</th>
+                            <th data-ordenar="numero" class="num">Tu %</th>
+                            <th data-ordenar="numero" class="num">Tu parte</th>
+                            <th data-ordenar>Estado</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($filas as $d)
+                            <tr>
+                                <td class="ui-celda-principal"><span class="ui-principal">{{ ucwords($d->descripcion) }}</span>
+                                    @if($d->observacion)<span class="ui-meta">{{ $d->observacion }}</span>@endif</td>
+                                <td data-label="Total" class="num" data-valor="{{ (float) $d->total }}">{{ $clp($d->total) }}</td>
+                                <td data-label="Tu %" class="num" data-valor="{{ (float) $d->{$pct} }}">{{ rtrim(rtrim(number_format((float) $d->{$pct}, 2, ',', '.'), '0'), ',') }}%</td>
+                                <td data-label="Tu parte" class="num" data-valor="{{ (float) $d->{$campo} }}"><strong>{{ $clp($d->{$campo}) }}</strong></td>
+                                <td data-label="Estado"><x-ui.estado :id="$d->estado_id" :texto="$d->estado_descripcion" /></td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </x-ui.tabla>
+            @endif
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

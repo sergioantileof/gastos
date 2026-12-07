@@ -18,6 +18,15 @@ class IngresoRequest extends FormRequest
         return true;
     }
 
+    /** Acepta el período como AAAA-MM (input type="month"). */
+    protected function prepareForValidation(): void
+    {
+        $valor = $this->input('periodo_inicio');
+        if (is_string($valor) && preg_match('/^\d{4}-\d{2}$/', $valor)) {
+            $this->merge(['periodo_inicio' => $valor . '-01']);
+        }
+    }
+
     public function rules()
     {
         return [
@@ -26,7 +35,8 @@ class IngresoRequest extends FormRequest
             'estado_id' => ['required', 'integer', 'exists:estados,id'],
             'tipo_ingreso_id' => ['required', 'integer', Rule::exists('tipo_ingresos', 'id')->where('user_id', $this->user()->id)],
             'proveedor_id' => ['required', 'integer', Rule::exists('proveedores', 'id')->where('user_id', $this->user()->id)],
-            'plazo' => ['required', 'integer', 'between:0,120'],
+            // El plazo solo se usa al crear (genera una fila por mes); al editar no aplica.
+            'plazo' => ['required_without:id', 'nullable', 'integer', 'between:0,120'],
             'periodo_inicio' => ['required', 'date'],
             'total' => ['required', 'numeric', 'min:0'],
         ];

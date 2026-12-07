@@ -1,115 +1,99 @@
-@section('titulo', 'Detalle Movimientos')
+@section('titulo', 'Cuotas del gasto')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@php
+    $nombres = \App\Support\Participantes::nombres(auth()->user());
+    $meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    $clp = fn ($n) => '$' . number_format((float) $n, 0, ',', '.');
+    $pct = fn ($n) => $n === null || $n === '' ? '' : rtrim(rtrim(number_format((float) $n, 2, ',', '.'), '0'), ',') . '%';
+    $conMontos = collect([2, 3, 4, 5])->filter(fn ($u) => $datoDetalles->sum("user{$u}_monto") > 0)->values();
+    $todas = request()->boolean('todas');
+    $confirmado = $datoDetalles->where('estado_id', 4)->sum('total');
+    $total = $datoDetalles->sum('total');
+@endphp
 <div class="container">
-    <div class="row">
+    <x-ui.pagina :titulo="ucwords($datos->descripcion)" :subtitulo="ucwords($datos->categoria_gasto_descripcion ?? '') . ' · ' . ucwords($datos->medio_pago_descripcion ?? '')"
+                 :volver="url('movimientos')" volver-texto="Movimientos">
+        <x-slot:acciones>
+            <a href="{{ url('movimientos/edit/' . $datos->id) }}" class="ui-btn"><i class="fa fa-pencil"></i> Editar gasto</a>
+            <a href="{{ url('movimientodetalles/agregar/' . $datos->id) }}" class="ui-btn ui-btn--primario"><i class="fa fa-plus"></i> Agregar cuotas</a>
+        </x-slot:acciones>
 
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
+        <div class="ui-kpis">
+            <div class="ui-kpi ui-kpi--oscuro"><span>{{ $todas ? 'Todas las cuotas' : 'Cuotas pendientes' }}</span><strong>{{ $clp($total) }}</strong><small>{{ $datoDetalles->count() }} cuotas</small></div>
+            <div class="ui-kpi"><span>Tu parte</span><strong>{{ $clp($datoDetalles->sum('user1_monto')) }}</strong></div>
+            <div class="ui-kpi"><span>Confirmado</span><strong>{{ $clp($confirmado) }}</strong>
+                <div class="ui-barra"><div style="width: {{ $total > 0 ? round($confirmado / $total * 100) : 0 }}%"></div></div></div>
+            <div class="ui-kpi"><span>Total del gasto</span><strong>{{ $clp($datos->total) }}</strong><small>{{ (int) $datos->plazo === 0 ? 'Recurrente' : $datos->plazo . ' cuotas' }}</small></div>
         </div>
-        @endif
 
-        @if(Session::has('mensajeErr'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-danger') }}">
-            {{Session::get('mensajeErr') }}
-          </p>  
-        </div>
-        @endif
+        <form action="{{ url('movimientodetalles/modificar') }}" method="POST"
+              x-data="{ marcadas: [], todas() { const c = [...$root.querySelectorAll('input[name=\'IdDetMov[]\']')].filter(i => !i.closest('tr').classList.contains('ui-oculta')); const marcar = this.marcadas.length < c.length; this.marcadas = marcar ? c.map(i => i.value) : []; } }">
+            @csrf
+            <input type="hidden" name="movimiento_id" value="{{ $datos->id }}">
+            <input type="hidden" name="descripcion" value="{{ $datos->descripcion }}">
 
-	<form action="{{ url('movimientodetalles/modificar') }}" method="POST">
-
-	  <input type="hidden" name="_token"  value="{{ csrf_token() }}">
-	  <input type="hidden" name="user_id" id="user_id" value="{{ \Auth::user()->id }}">
-	  <input type="hidden" name="movimiento_id" id="movimiento_id" value="{{ $datos->id }}">
-	  <input type="hidden" name="descripcion" id="descripcion" value="{{ $datos->descripcion }}">
-
-        <div class="container-fluid" style="padding-top: 40px;">
-          <div class="card">
-            <div class="card-header" style="padding: 15px;">
-              <div class="row justify-content-between">
-                  <div class="col-lg-12">
-                    <h3 class="card-title">Detalle Movimientos <strong class="text text-danger">{{$datos->descripcion}}</strong></h3>  
-                  </div>
-			  </div>
-
-			<p>&nbsp;</p>
-            
-			<div class="row justify-content-between">
-                  <div class="col-lg-3 text-right">
-                    <a href="{{ url('movimientos') }}" type="button" class="btn btn-secondary">
-                      Listado Movimientos
-                    </a>
-                  </div>
-                  <div class="col-lg-3 text-right">
-                    <a href="{{ url('movimientodetalles/agregar/'.$datos->id) }}" type="button" class="btn btn-secondary">
-                      agregar
-                    </a>
-                  </div>
-                  <div class="col-lg-3 text-right">
-                    <input type="submit" class="btn btn-secondary" value=" Modificar ">
-                  </div>				  
-              </div>
-			  
-            </div>
-
-            <!-- /.card-header -->
-            <div class="card-body">
-              <table id="TablaListado" class="table table-bordered table-striped">
-                <thead>
-                <tr>
-                  <th>Id</th>
-                  <th>Período</th>
-                  <th>Monto</th>
-                  <th>% User 1</th>
-                  <th>$ User 1</th>
-                  <th>% User 2</th>
-                  <th>$ User 2</th>
-                  <th>% User 3</th>
-                  <th>$ User 3</th>
-                  <th>% User 4</th>
-                  <th>$ User 4</th>
-                  <th>Estado</th>
-                  <th>Edit</th>
-                 </tr>
-                </thead>
-                <tbody>
-               @foreach( $datoDetalles as $datoDetalle )
-                <tr>
-                  <td>
-					<input type="checkbox" name="IdDetMov[]" value="{{$datoDetalle->id}}" />
-				  </td>
-                  <td>{{ ucwords($datoDetalle->periodo) }}</td>
-                  <td>{{ number_format($datoDetalle->total, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user1_porcentaje, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user1_monto, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user2_porcentaje, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user2_monto, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user3_porcentaje, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user3_monto, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user4_porcentaje, 0, ',', '.') }}</td>
-                  <td>{{ number_format($datoDetalle->user4_monto, 0, ',', '.') }}</td>
-                  <td>{{ ucwords($datoDetalle->estado_id)}}</td>
-                  <td>
-                    <a href="{{ url('movimientodetalles/edit/'.$datoDetalle->movimiento_id.'/'.$datoDetalle->id) }}" title="Post: Editar">
-                      <i class="fa fa-edit"></i>
-                    </a> 
-                  </td>
-                </tr>
-               @endforeach
-                </tbody>
-              </table>
-            </div>
-            <!-- /.card-body -->
-          </div>
-        </div><!-- /.container-fluid -->
-	
-	</form>
-    
-	</div>
+            <x-ui.panel>
+                @if($datoDetalles->isEmpty())
+                    <x-ui.vacio icono="fa-calendar-o" titulo="No hay cuotas {{ $todas ? '' : 'pendientes' }}">
+                        @unless($todas)<a href="{{ url('movimientodetalles/show/' . $datos->id) }}?todas=1" class="ui-link">Ver también las pasadas</a> ·@endunless
+                        <a href="{{ url('movimientodetalles/agregar/' . $datos->id) }}" class="ui-link">Agregar cuotas</a>
+                    </x-ui.vacio>
+                @else
+                    <x-ui.tabla buscar="Buscar por mes, monto o estado…">
+                        <x-slot:filtros>
+                            <div class="ui-tabs">
+                                <a href="{{ url('movimientodetalles/show/' . $datos->id) }}" class="{{ $todas ? '' : 'activo' }}">Desde este mes</a>
+                                <a href="{{ url('movimientodetalles/show/' . $datos->id) }}?todas=1" class="{{ $todas ? 'activo' : '' }}">Todas</a>
+                            </div>
+                        </x-slot:filtros>
+                        <table class="ui-tabla ui-tabla--tarjetas">
+                            <thead>
+                            <tr>
+                                <th style="width:40px"><input type="checkbox" aria-label="Seleccionar todas" @click="todas()" :checked="marcadas.length && marcadas.length === {{ $datoDetalles->count() }}"></th>
+                                <th data-ordenar="numero">Mes</th>
+                                <th data-ordenar="numero" class="num">Monto</th>
+                                <th data-ordenar="numero" class="num">{{ $nombres[1] }}</th>
+                                @foreach($conMontos as $u)
+                                    <th data-ordenar="numero" class="num">{{ $nombres[$u] }}</th>
+                                @endforeach
+                                <th data-ordenar>Estado</th>
+                                <th class="fin"><span class="sr-only">Acciones</span></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach($datoDetalles as $c)
+                                @php $f = \Illuminate\Support\Carbon::parse($c->periodo); @endphp
+                                <tr class="{{ $f->isSameMonth(now()) ? 'destacada' : ($f->lt(now()->startOfMonth()) ? 'atenuada' : '') }}">
+                                    <td><input type="checkbox" name="IdDetMov[]" value="{{ $c->id }}" x-model="marcadas" aria-label="Seleccionar {{ $meses[$f->month - 1] }} {{ $f->year }}"></td>
+                                    <td data-label="Mes" data-valor="{{ $f->format('Ym') }}">
+                                        <a href="{{ url('movimientodetalles/mes/' . $f->toDateString() . '/0') }}" class="ui-principal">{{ ucfirst($meses[$f->month - 1]) }} {{ $f->year }}</a>
+                                        @if($c->observacion)<span class="ui-meta"><i class="fa fa-sticky-note-o"></i> {{ $c->observacion }}</span>@endif
+                                    </td>
+                                    <td data-label="Monto" class="num" data-valor="{{ (float) $c->total }}"><strong>{{ $clp($c->total) }}</strong></td>
+                                    <td data-label="{{ $nombres[1] }}" class="num" data-valor="{{ (float) $c->user1_monto }}">{{ $clp($c->user1_monto) }}<span class="ui-meta">{{ $pct($c->user1_porcentaje) }}</span></td>
+                                    @foreach($conMontos as $u)
+                                        <td data-label="{{ $nombres[$u] }}" class="num" data-valor="{{ (float) $c->{"user{$u}_monto"} }}">{{ $clp($c->{"user{$u}_monto"}) }}<span class="ui-meta">{{ $pct($c->{"user{$u}_porcentaje"}) }}</span></td>
+                                    @endforeach
+                                    <td data-label="Estado"><x-ui.estado :id="$c->estado_id" /></td>
+                                    <td class="fin">
+                                        <div class="ui-iconos">
+                                            <a href="{{ url('movimientodetalles/edit/' . $c->movimiento_id . '/' . $c->id . '/0') }}" class="ui-icono" title="Editar cuota"><i class="fa fa-pencil"></i></a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </x-ui.tabla>
+                    <x-slot:pie>
+                        <span class="ui-conteo"><span x-text="marcadas.length">0</span> seleccionadas</span>
+                        <button type="submit" class="ui-btn ui-btn--primario" :disabled="!marcadas.length"><i class="fa fa-pencil-square-o"></i> Modificar seleccionadas</button>
+                    </x-slot:pie>
+                @endif
+            </x-ui.panel>
+        </form>
+    </x-ui.pagina>
 </div>
 @endsection

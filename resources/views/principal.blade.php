@@ -76,6 +76,9 @@
         <!-- Jquery -->
         @include('web.footer.js')
 
+        <!-- Comportamiento común: buscar/ordenar tablas, confirmaciones -->
+        <script src="{{ URL::asset('asset/js/app-ui.js') }}?v=1" data-cfasync="false"></script>
+
         <!-- Livewire + Alpine (con arranque seguro) -->
         @include('web.footer.livewire')
 

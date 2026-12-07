@@ -1,59 +1,31 @@
-@section('titulo', 'Mostrar Tipo Gasto')
+@section('titulo', 'Saldo')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@php
+    $institucion = \App\Models\Institucione::where('id', $dato->institucion_id)->value('descripcion');
+    $clp = fn ($n) => ($n < 0 ? '-' : '') . '$' . number_format(abs((float) $n), 0, ',', '.');
+@endphp
 <div class="container">
-    <div class="row">
-
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
+    <x-ui.pagina :titulo="ucwords($dato->descripcion)" :subtitulo="ucwords($institucion ?? 'Saldo')" :volver="url('saldos')" volver-texto="Saldos">
+        <x-slot:acciones>
+            <a href="{{ url('saldos/edit/' . $dato->id) }}" class="ui-btn ui-btn--primario"><i class="fa fa-pencil"></i> Editar</a>
+        </x-slot:acciones>
+        <div class="ui-kpis ui-kpis--3">
+            <div class="ui-kpi ui-kpi--oscuro"><span>Saldo</span><strong>{{ $clp($dato->monto) }}</strong><small>{{ \Illuminate\Support\Carbon::parse($dato->fecha)->format('d-m-Y') }}</small></div>
+            <div class="ui-kpi"><span>Diferencia</span><strong class="{{ $dato->diferencia < 0 ? 'ui-negativo' : 'ui-positivo' }}">{{ $clp($dato->diferencia) }}</strong><small>respecto al saldo anterior</small></div>
+            <div class="ui-kpi"><span>Variación</span><strong class="{{ $dato->variacion < 0 ? 'ui-negativo' : 'ui-positivo' }}">{{ number_format((float) $dato->variacion * 100, 2, ',', '.') }}%</strong></div>
         </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-
-          <div class="card-body">
-
-                <div class="card-body">
-
-                  <div class="form-group">
-                      <label for="id">Id</label>
-                      <p>{{ucwords($dato->id)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="descripcion">Descripción</label>
-                      <p>{{ucwords($dato->descripcion)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="estado_id">Estado</label>
-                      <p>{{ucwords($dato->estado_id)}}</p>
-                  </div>                  
-                  <div class="form-group">
-                      <label for="created_at">Fecha Cración</label>
-                      <p>{{ucwords($dato->created_at)}}</p>
-                  </div>
-                  <div class="form-group">
-                      <label for="created_at">Fecha Actualización</label>
-                      <p>{{ucwords($dato->updated_at)}}</p>
-                  </div>
-
-                </div>
-
-              <div class="row justify-content-between">
-                  <div class="col-lg-6 text-center">
-                    <a href="{{ url('tipogastos') }}" type="button" class="btn btn-secondary">
-                      Listado de Tipos Gastos
-                    </a> 
-                  </div>
-              </div>        
-            </form>
-          </div>
-
-        </div><!-- /.container-fluid -->
-
-    </div>
+        <x-ui.panel class="ui-form">
+            <div class="ui-panel-cuerpo">
+                <dl class="ui-datos">
+                    <x-ui.dato etiqueta="Estado"><x-ui.estado :id="$dato->estado_id" /></x-ui.dato>
+                    <x-ui.dato etiqueta="Institución">{{ ucwords($institucion ?? '—') }}</x-ui.dato>
+                    <x-ui.dato etiqueta="Creado">{{ optional($dato->created_at)->format('d-m-Y H:i') ?? '—' }}</x-ui.dato>
+                    <x-ui.dato etiqueta="Actualizado">{{ optional($dato->updated_at)->format('d-m-Y H:i') ?? '—' }}</x-ui.dato>
+                </dl>
+            </div>
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

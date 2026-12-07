@@ -25,6 +25,8 @@ class CategoriaController extends Controller
                                      "categorias.id"
                                     ,"categorias.slug"
                                     ,"categorias.descripcion"
+                                    ,"categorias.estado_id"
+                                    ,"categorias.updated_at"
                                     ,"estados.descripcion as estado"
                                 )
                                 ->where("categorias.user_id", "=", $userOnline->id)->get();
@@ -50,6 +52,14 @@ class CategoriaController extends Controller
             
             Session::flash('mensaje','Se ha agregado un nuevo Categoría: '. ucwords($request['descripcion']));
             return redirect('categorias');            
+    }
+
+    /** La ruta categorias/show/{slug} existía pero el método no. */
+    public function show($slug)
+    {
+        $categoria = Categoria::where("user_id", Auth::id())->where("slug", "=", $slug)->firstOrFail();
+
+        return view('admin.categorias.show')->with('dato', $categoria);
     }
 
     public function edit($slug)

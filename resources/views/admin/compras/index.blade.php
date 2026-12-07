@@ -1,102 +1,65 @@
-@section('titulo', 'Movimientos')
+@section('titulo', 'Compras')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@php
+    $clp = fn ($n) => '$' . number_format((float) $n, 0, ',', '.');
+    $delMes = $datos->filter(fn ($d) => \Illuminate\Support\Carbon::parse($d->fecha)->isSameMonth(now()));
+@endphp
 <div class="container">
-    <div class="row">
+    <x-ui.pagina titulo="Compras" subtitulo="Tus listas de compras y lo que gastaste en cada una.">
+        <x-slot:acciones>
+            <a href="{{ url('productos') }}" class="ui-btn"><i class="fa fa-cube"></i> Productos</a>
+            <a href="{{ url('compras/create') }}" class="ui-btn ui-btn--primario"><i class="fa fa-plus"></i> Nueva compra</a>
+        </x-slot:acciones>
 
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
+        <div class="ui-kpis ui-kpis--3">
+            <div class="ui-kpi ui-kpi--oscuro"><span>Este mes</span><strong>{{ $clp($delMes->sum('total')) }}</strong><small>{{ $delMes->count() }} {{ $delMes->count() == 1 ? 'compra' : 'compras' }}</small></div>
+            <div class="ui-kpi"><span>Promedio por compra</span><strong>{{ $clp($datos->avg('total') ?? 0) }}</strong></div>
+            <div class="ui-kpi"><span>Compras registradas</span><strong>{{ $datos->count() }}</strong><small>{{ $clp($datos->sum('total')) }} en total</small></div>
         </div>
-        @endif
 
-        <div class="container-fluid" style="padding-top: 40px;">
-          <div class="card">
-            <div class="card-header" style="padding: 15px;">
-              <div class="row justify-content-between">
-                  <div class="col-lg-5">
-                    <h3 class="card-title">Listado Compras</h3>  
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('compras/create') }}" type="button" class="btn btn-secondary">
-                      Agregar Compra
-                    </a>
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('productos') }}" type="button" class="btn btn-secondary">
-                      Productos
-                    </a>
-                  </div>
-                  <div class="col-lg-2 text-right">
-                    <a href="{{ url('categorias') }}" type="button" class="btn btn-secondary">
-                      Categorías
-                    </a>
-                  </div>				  
-              </div>
-            </div>
-
-            <!-- /.card-header -->
-            <div class="card-body">
-              <table id="TablaListado" class="table table-bordered table-striped">
-                <thead>
-                <tr>
-                  <th>Id</th>
-                  <th>Fecha</th>
-                  <th>Total</th>
-                  <th>Proveedor</th>
-                  <th>Estado</th>                  
-                  <th>Edit</th>
-                  <th>Productos</th>
-                  <th>Copiar</th>
-                </tr>
-                </thead>
-                <tbody>
-               @foreach( $datos as $dato )
-                <tr>
-                  <td>{{ ucwords($dato->id) }}</td>
-                  <td>{{ ucwords($dato->fecha) }}</td>
-                  <td>{{ number_format($dato->total, 0, ',', '.') }}</td>
-                  <td>{{ ucwords($dato->proveedor) }}</td>
-                  <td>{{ ucwords($dato->estado) }}</td>
-                  <td>
-                    <a href="{{ url('compras/edit/'.$dato->id) }}" title="Compra: Editar">
-                      <i class="fa fa-edit"></i>
-                    </a> 
-                  </td>
-                  <td>
-                    <a href="{{ url('comprasDetalles/create/'.$dato->id) }}" title="Compra: Editar">
-                      <i class="fa fa-shopping-cart"></i>
-                    </a> 
-                  </td> 
-                  <td>
-                    <a href="{{ url('comprasDetalles/copiar/'.$dato->id) }}" title="Compra: Copiar">
-                      <i class="fa fa-copy"></i>
-                    </a> 
-                  </td>
-                </tr>
-               @endforeach
-                </tbody>
-                <tfoot>
-                <tr>
-                  <th>Id</th>
-                  <th>Fecha</th>
-                  <th>Total</th>
-                  <th>Proveedor</th>
-                  <th>Estado</th>                  
-                  <th>Edit</th>
-                  <th>Productos</th>
-                  <th>Copiar</th>
-                </tr>
-                </tfoot>
-              </table>
-            </div>
-            <!-- /.card-body -->
-          </div>
-        </div><!-- /.container-fluid -->
-
-    </div>
+        <x-ui.panel>
+            @if($datos->isEmpty())
+                <x-ui.vacio icono="fa-shopping-cart" titulo="Aún no registras compras">
+                    <a href="{{ url('compras/create') }}" class="ui-link">Crear tu primera lista</a>
+                </x-ui.vacio>
+            @else
+                <x-ui.tabla buscar="Buscar por proveedor, fecha o estado…">
+                    <table class="ui-tabla ui-tabla--tarjetas">
+                        <thead>
+                        <tr>
+                            <th data-ordenar="numero">Fecha</th>
+                            <th data-ordenar>Proveedor</th>
+                            <th data-ordenar="numero" class="num">Total</th>
+                            <th data-ordenar>Estado</th>
+                            <th class="fin"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($datos->sortByDesc('fecha') as $dato)
+                            @php $f = \Illuminate\Support\Carbon::parse($dato->fecha); @endphp
+                            <tr>
+                                <td data-label="Fecha" data-valor="{{ $f->format('Ymd') }}">{{ $f->format('d-m-Y') }}</td>
+                                <td class="ui-celda-principal">
+                                    <a href="{{ url('comprasDetalles/create/' . $dato->id) }}" class="ui-principal">{{ ucwords($dato->proveedor ?? '—') }}</a>
+                                    <span class="ui-meta">Compra #{{ $dato->id }}</span>
+                                </td>
+                                <td data-label="Total" class="num" data-valor="{{ (float) $dato->total }}"><strong>{{ $clp($dato->total) }}</strong></td>
+                                <td data-label="Estado"><span class="ui-tag">{{ ucwords($dato->estado ?? '—') }}</span></td>
+                                <td class="fin">
+                                    <div class="ui-iconos">
+                                        <a href="{{ url('comprasDetalles/create/' . $dato->id) }}" class="ui-icono" title="Productos de la compra"><i class="fa fa-list-ul"></i></a>
+                                        <a href="{{ url('comprasDetalles/copiar/' . $dato->id) }}" class="ui-icono" title="Copiar como nueva compra"><i class="fa fa-clone"></i></a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </x-ui.tabla>
+            @endif
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection

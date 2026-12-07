@@ -24,6 +24,8 @@ class CuotasMovimiento
 
         for ($u = 1; $u <= 5; $u++) {
             $porcentaje = $datos["user{$u}_porcentaje"] ?? null;
+            // '' no es un valor válido para una columna numérica.
+            $porcentaje = is_numeric($porcentaje) ? $porcentaje : null;
             $porcentajes[$u] = $porcentaje;
             $montos[$u] = Helpers::distruyeGasto($montoCuota, $porcentaje, $u === 1);
         }

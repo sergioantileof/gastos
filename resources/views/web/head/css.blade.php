@@ -39,3 +39,6 @@
 <link rel="stylesheet" href="{{ URL::asset('asset/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css') }}">
 <link rel="stylesheet" href="{{ URL::asset('asset/plugins/datatables-responsive/css/responsive.bootstrap4.min.css') }}">
 <link rel="stylesheet" href="{{ URL::asset('asset/plugins/datatables-buttons/css/buttons.bootstrap4.min.css') }}">
+
+<!-- Diseño común de la app (vistas modernizadas) -->
+<link rel="stylesheet" href="{{ URL::asset('asset/css/app-ui.css') }}?v=1">

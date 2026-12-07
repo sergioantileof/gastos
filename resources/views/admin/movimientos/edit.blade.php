@@ -1,204 +1,83 @@
-@section('titulo', 'Editar Movimiento')
+@section('titulo', 'Editar movimiento')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
+@php
+    $mes = fn ($f) => $f ? \Illuminate\Support\Carbon::parse($f)->format('Y-m') : '';
+@endphp
 <div class="container">
-    <div class="row">
+    <x-ui.pagina titulo="Editar movimiento" :subtitulo="ucwords($dato->descripcion)" :volver="url('movimientos')" volver-texto="Movimientos">
+        <x-slot:acciones>
+            <a href="{{ url('movimientodetalles/show/' . $dato->id) }}" class="ui-btn"><i class="fa fa-list-ul"></i> Ver cuotas</a>
+        </x-slot:acciones>
 
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
+        <div class="ui-aviso" style="background:#fffbeb;border-color:#fde68a;color:#92400e">
+            <span><i class="fa fa-info-circle"></i>&nbsp; Esta pantalla cambia los datos del gasto. Las cuotas ya generadas no cambian:
+                para ajustar montos usa <a href="{{ url('movimientodetalles/show/' . $dato->id) }}" class="ui-link">las cuotas</a>.</span>
         </div>
-        @endif
 
-        <div class="container-fluid" style="padding-top: 40px;">
+        <form action="{{ url('movimientos/update') }}" method="POST" data-ui-form>
+            @csrf
+            <input type="hidden" name="id" value="{{ $dato->id }}">
 
-          <div class="card-body">
-            <form action="{{ url('movimientos/update') }}" method="POST">
-
-              <input type="hidden" name="_token"  value="{{ csrf_token() }}">
-              <input type="hidden" name="id" id="id" value="{{$dato->id}}">
-              <input type="hidden" name="user_id" id="user_id" value="{{ \Auth::user()->id }}">
-              
-              <div class="card-body">
-
-                <div class="form-group">
-                    <label for="descripcion">Descripción</label>
-                    <input type="text" class="form-control" name="descripcion" id="descripcion" value="{{old('descripcion', $dato->descripcion)}}" required="true">
-                      @error('descripcion')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
+            <x-ui.panel titulo="Datos del gasto" icono="fa-file-text-o" class="ui-form">
+                <div class="ui-panel-cuerpo">
+                    <div class="ui-filas">
+                        <x-ui.campo etiqueta="Descripción" nombre="descripcion" ancho>
+                            <input type="text" name="descripcion" id="descripcion" maxlength="70" required class="ui-input @error('descripcion') is-error @enderror"
+                                   value="{{ old('descripcion', $dato->descripcion) }}">
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Monto total" nombre="total">
+                            <div class="ui-prefijo"><span>$</span>
+                                <input type="number" name="total" id="total" min="0" step="any" required class="ui-input @error('total') is-error @enderror"
+                                       value="{{ old('total', (float) $dato->total) }}">
+                            </div>
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Fecha del gasto" nombre="fecha">
+                            <input type="date" name="fecha" id="fecha" class="ui-input @error('fecha') is-error @enderror"
+                                   value="{{ old('fecha', $dato->fecha ? \Illuminate\Support\Carbon::parse($dato->fecha)->format('Y-m-d') : '') }}">
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Estado" nombre="estado_id" ancho>
+                            <x-ui.select-estado :valor="$dato->estado_id" />
+                        </x-ui.campo>
+                    </div>
                 </div>
+            </x-ui.panel>
 
-                <div class="form-group">
-                    <label for="total">Total</label>
-                    <input type="text" class="form-control" name="total" id="total" value="{{old('total', $dato->total)}}" required="true">
-                      @error('total')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
+            <x-ui.panel titulo="Cuotas y períodos" icono="fa-calendar" class="ui-form">
+                <div class="ui-panel-cuerpo">
+                    <div class="ui-filas">
+                        <x-ui.campo etiqueta="Plazo" nombre="plazo" nota="meses · 0 = indefinido">
+                            <input type="number" name="plazo" id="plazo" min="0" max="120" required class="ui-input @error('plazo') is-error @enderror" value="{{ old('plazo', $dato->plazo) }}">
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Día de vencimiento" nombre="dia_vence" nota="1 al 31">
+                            <input type="number" name="dia_vence" id="dia_vence" min="1" max="31" required class="ui-input @error('dia_vence') is-error @enderror" value="{{ old('dia_vence', $dato->dia_vence) }}">
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Primera cuota" nombre="periodo_inicio">
+                            <input type="month" name="periodo_inicio" id="periodo_inicio" required class="ui-input @error('periodo_inicio') is-error @enderror" value="{{ old('periodo_inicio', $mes($dato->periodo_inicio)) }}">
+                        </x-ui.campo>
+                        <x-ui.campo etiqueta="Última cuota" nombre="periodo_termino" ayuda="Vacío = indefinido.">
+                            <input type="month" name="periodo_termino" id="periodo_termino" class="ui-input @error('periodo_termino') is-error @enderror" value="{{ old('periodo_termino', $mes($dato->periodo_termino)) }}">
+                        </x-ui.campo>
+                    </div>
                 </div>
+            </x-ui.panel>
 
-                <div class="form-group">
-                    <label for="plazo">Plazo (Meses)</label>
-                    <input type="text" class="form-control" name="plazo" id="plazo" value="{{old('plazo', $dato->plazo)}}" required="true">
-                      @error('plazo')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
+            <x-ui.panel titulo="Clasificación" icono="fa-tags" class="ui-form">
+                <div class="ui-panel-cuerpo">
+                    <div class="ui-filas">
+                        <x-ui.campo etiqueta="Tipo de gasto" nombre="tipo_gasto_id"><x-ui.select nombre="tipo_gasto_id" :opciones="$tipoGastos" :valor="$dato->tipo_gasto_id" required /></x-ui.campo>
+                        <x-ui.campo etiqueta="Categoría" nombre="categoria_gasto_id"><x-ui.select nombre="categoria_gasto_id" :opciones="$categoriaGastos" :valor="$dato->categoria_gasto_id" required /></x-ui.campo>
+                        <x-ui.campo etiqueta="Proveedor" nombre="proveedor_id"><x-ui.select nombre="proveedor_id" :opciones="$proveedores" :valor="$dato->proveedor_id" required /></x-ui.campo>
+                        <x-ui.campo etiqueta="Medio de pago" nombre="medio_pago_id"><x-ui.select nombre="medio_pago_id" :opciones="$medioPagos" :valor="$dato->medio_pago_id" required /></x-ui.campo>
+                    </div>
+                    <div class="ui-form-acciones">
+                        <a href="{{ url('movimientos') }}" class="ui-btn">Cancelar</a>
+                        <button type="submit" class="ui-btn ui-btn--primario"><i class="fa fa-check"></i> Guardar cambios</button>
+                    </div>
                 </div>
-
-                <div class="form-group">
-                    <label for="dia_vence">Día Vencimiento (1 al 31)</label>
-                    <input type="text" class="form-control" name="dia_vence" id="dia_vence" value="{{old('dia_vence', $dato->dia_vence)}}" required="true">
-                      @error('dia_vence')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
-                </div>
-
-                <div class="form-group">
-                    <label for="periodo_inicio">Período Inicio de Pago (AAAA-MM-DD)</label>
-                    <input type="text" class="form-control" name="periodo_inicio" id="periodo_inicio" value="{{old('periodo_inicio', $dato->periodo_inicio)}}" required="true">
-                      @error('periodo_inicio')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
-                </div>
-
-                <div class="form-group">
-                    <label for="periodo_termino">Período Termino de Pago (AAAA-MM-DD)</label>
-                    <input type="text" class="form-control" name="periodo_termino" id="periodo_termino" value="{{old('periodo_termino', $dato->periodo_termino)}}" required="true">
-                    <p>Para definir como indefinido dejar vacío</p>
-                      @error('periodo_termino')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
-                </div>                                
-
-                <div class="form-group">
-                  <label for="tipo_gasto_id">Tipo Gasto</label>
-                  <select class="form-control" name="tipo_gasto_id" id="tipo_gasto_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($tipoGastos as $tipoGasto)
-                      <option value="{{ $tipoGasto->id }}" @if($tipoGasto->id == $dato->tipo_gasto_id) selected="true" @endif>{{ucwords($tipoGasto->descripcion)}}</option>
-                    @endforeach
-                  </select>
-                      @error('tipo_gasto_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
-                </div>
-
-                <div class="form-group">
-                  <label for="categoria_gasto_id">Categoría Gasto</label>
-                  <select class="form-control" name="categoria_gasto_id" id="categoria_gasto_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($categoriaGastos as $categoriaGasto)
-                      <option value="{{ $categoriaGasto->id }}" @if($categoriaGasto->id == $dato->categoria_gasto_id) selected="true" @endif>{{ucwords($categoriaGasto->descripcion)}}</option>
-                    @endforeach
-                  </select>
-                      @error('categoria_gasto_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
-                </div>
-
-                <div class="form-group">
-                  <label for="proveedor_id">Proveedores</label>
-                  <select class="form-control" name="proveedor_id" id="proveedor_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($proveedores as $proveedor)
-                      <option value="{{ $proveedor->id }}" @if($proveedor->id == $dato->proveedor_id) selected="true" @endif>{{ucwords($proveedor->descripcion)}}</option>
-                    @endforeach
-                  </select>
-                      @error('proveedor_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
-                </div>
-
-                <div class="form-group">
-                  <label for="medio_pago_id">Medio Pago</label>
-                  <select class="form-control" name="medio_pago_id" id="medio_pago_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($medioPagos as $medioPago)
-                      <option value="{{ $medioPago->id }}" @if($medioPago->id == $dato->medio_pago_id) selected="true" @endif>{{ucwords($medioPago->descripcion)}}</option>
-                    @endforeach
-                  </select>
-                      @error('medio_pago_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
-                </div>
-
-              <div class="form-group">
-                  <label for="estado_id">Estado</label>
-                  <select class="form-control" name="estado_id" id="estado_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($estados as $estado)
-                      <option value="{{$estado->id}}" @if($estado->id == $dato->estado_id) selected="true"@endif>{{ ucwords($estado->descripcion) }}</option>
-                    @endforeach
-                  </select>
-                      @error('estado_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
-                </div>
-
-              </div>
-
-              <div class="row justify-content-between">
-                  <div class="col-lg-6 text-center">
-                    <a href="{{ url('movimientos') }}" type="button" class="btn btn-secondary">
-                      Listado de Movimientos
-                    </a> 
-                  </div>
-                  <div class="col-lg-6 text-center">
-                    <input type="submit" class="btn btn-secondary" value=" Modificar Movimiento ">
-                  </div>
-              </div>        
-            </form>
-          </div>
-
-        </div><!-- /.container-fluid -->
-
-    </div>
+            </x-ui.panel>
+        </form>
+    </x-ui.pagina>
 </div>
 @endsection

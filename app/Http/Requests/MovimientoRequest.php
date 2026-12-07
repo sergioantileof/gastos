@@ -34,7 +34,14 @@ class MovimientoRequest extends FormRequest
 
     public function rules()
     {
-        return self::reglas($this->user()->id) + ['id' => ['sometimes', 'integer']];
+        $reglas = self::reglas($this->user()->id) + ['id' => ['sometimes', 'integer']];
+
+        // Al editar (hay id) el formulario no trae el reparto: no es obligatorio.
+        if ($this->filled('id')) {
+            $reglas['user1_porcentaje'] = ['nullable', 'numeric', 'min:0'];
+        }
+
+        return $reglas;
     }
 
     /**

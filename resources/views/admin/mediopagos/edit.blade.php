@@ -1,78 +1,28 @@
-@section('titulo', 'Estados')
+@section('titulo', 'Editar medio de pago')
 @extends('principal')
 @section('contenido')
 @include('web.header.nav-admin')
 <div class="container">
-    <div class="row">
-
-        @if(Session::has('mensaje'))
-        <div class="row">
-          <p class="alert {{ Session::get('alert-class', 'alert-success') }}">
-            {{Session::get('mensaje') }}
-          </p>  
-        </div>
-        @endif
-
-        <div class="container-fluid" style="padding-top: 40px;">
-
-          <div class="card-body">
-            <form action="{{ url('mediopagos/update') }}" method="POST">
-
-              <input type="hidden" name="_token"  value="{{ csrf_token() }}">
-              <input type="hidden" name="id" id="id" value="{{$dato->id}}">
-              <input type="hidden" name="user_id" id="user_id" value="{{ \Auth::user()->id }}">
-              
-              <div class="card-body">
-
-                <div class="form-group">
-                    <label for="descripcion">Descripción</label>
-                    <input type="text" class="form-control" name="descripcion" id="descripcion" value="{{old('descripcion', $dato->descripcion)}}" required="true">
-                      @error('descripcion')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror
+    <x-ui.pagina titulo="Editar medio de pago" subtitulo="{{ ucwords($dato->descripcion) }}" volver="{{ url('mediopagos') }}" volver-texto="Medios de pago">
+        <x-ui.panel class="ui-form">
+            <form action="{{ url('mediopagos/update') }}" method="POST" class="ui-panel-cuerpo" data-ui-form>
+                @csrf
+                <input type="hidden" name="id" value="{{ $dato->id }}">
+                <div class="ui-filas">
+                    <x-ui.campo etiqueta="Descripción" nombre="descripcion" ancho>
+                        <input type="text" name="descripcion" id="descripcion" maxlength="40" required autofocus
+                               class="ui-input @error('descripcion') is-error @enderror" value="{{ old('descripcion', $dato->descripcion) }}">
+                    </x-ui.campo>
+                    <x-ui.campo etiqueta="Estado" nombre="estado_id" ancho>
+                        <x-ui.select-estado :valor="$dato->estado_id ?? 1" />
+                    </x-ui.campo>
                 </div>
-
-              <div class="form-group">
-                @php
-                    $estados = DB::table("estados")->get();
-                @endphp
-                  <label for="estado_id">Estado</label>
-                  <select class="form-control" name="estado_id" id="estado_id" style="width: 100%;">
-                      <option value="" selected="true">Elegir....</option>
-                    @foreach($estados as $estado)
-                      <option value="{{$estado->id}}" @if($estado->id == $dato->estado_id) selected="true"@endif>{{ ucwords($estado->descripcion) }}</option>
-                    @endforeach
-                  </select>
-                      @error('estado_id')
-                      <small>
-                        <div class="alert alert-danger" role="alert">
-                          {{$message}}
-                        </div>
-                      </small>
-                      @enderror            
+                <div class="ui-form-acciones">
+                    <a href="{{ url('mediopagos') }}" class="ui-btn">Cancelar</a>
+                    <button type="submit" class="ui-btn ui-btn--primario"><i class="fa fa-check"></i> Guardar cambios</button>
                 </div>
-
-              </div>
-
-              <div class="row justify-content-between">
-                  <div class="col-lg-6 text-center">
-                    <a href="{{ url('mediopagos') }}" type="button" class="btn btn-secondary">
-                      Listado de Medio Pagos
-                    </a> 
-                  </div>
-                  <div class="col-lg-6 text-center">
-                    <input type="submit" class="btn btn-secondary" value=" Modificar Medio Pagos ">
-                  </div>
-              </div>        
             </form>
-          </div>
-
-        </div><!-- /.container-fluid -->
-
-    </div>
+        </x-ui.panel>
+    </x-ui.pagina>
 </div>
 @endsection
