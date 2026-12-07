@@ -10,7 +10,7 @@ use App\Models\TipoGasto;
 use App\Models\CategoriaGasto;
 use App\Models\Proveedore;
 use App\Models\MedioPago;
-use App\Support\CuotasMovimiento;
+use App\Actions\CrearMovimiento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\MovimientoRequest;
@@ -30,29 +30,13 @@ class MovimientoController extends Controller
         'tipgas' => ['tipo_gastos', 'tipo_gasto_id', 'Tipo de Gastos'],
     ];
 
-	public function index()
+    /**
+     * El listado es el componente Livewire App\Livewire\Admin\Movimiento\Listado
+     * (búsqueda, filtros, orden y paginación).
+     */
+    public function index()
     {
-        $user = Auth::user();
-
-        $datos = Movimiento::leftJoin("estados","estados.id","movimientos.estado_id")
-                        ->leftJoin("tipo_gastos","tipo_gastos.id","movimientos.tipo_gasto_id")
-                        ->leftJoin("categoria_gastos","categoria_gastos.id","movimientos.categoria_gasto_id")
-                        ->leftJoin("proveedores","proveedores.id","movimientos.proveedor_id")
-                        ->leftJoin("medio_pagos","medio_pagos.id","movimientos.medio_pago_id")
-                        ->select(
-                                     "movimientos.*"
-                                    ,"estados.descripcion as estado_descripcion"
-                                    ,"tipo_gastos.descripcion as tipo_gasto_descripcion"
-                                    ,"categoria_gastos.descripcion as categoria_gasto_descripcion"
-                                    ,"proveedores.descripcion as proveedor_descripcion"
-                                    ,"medio_pagos.descripcion as medio_pago_descripcion"
-                                )
-                        ->where("movimientos.user_id", "=", $user->id)
-                        ->where("movimientos.periodo_termino", ">=", DB::Raw("TO_CHAR(CURRENT_DATE, 'YYYY-MM-01')::date"))
-						->where("movimientos.estado_id", "!=", 2)
-                        ->get();
-
-        return view('admin.movimientos.index')->with('datos', $datos)->with('user', $user);
+        return view('admin.movimientos.index');
     }
 
     public function create()
@@ -80,44 +64,13 @@ class MovimientoController extends Controller
     }
 
     /**
-     * Crea el movimiento y todas sus cuotas dentro de una transacción.
-     * - insertGetId evita el error de concurrencia de latest('id') (que podía
-     *   asociar las cuotas al movimiento de otro usuario).
-     * - Las cuotas se insertan con un solo INSERT.
+     * Crea el movimiento y sus cuotas (ver App\Actions\CrearMovimiento).
      */
     private function guardarMovimiento(MovimientoRequest $request): void
     {
-        DB::transaction(function () use ($request) {
-            $userId = Auth::id();
-            $ahora = now();
-
-            $movimientoId = Movimiento::insertGetId([
-                'slug' => str_replace(" ", "-", $request['descripcion']),
-                'descripcion' => $request['descripcion'],
-                'estado_id' => $request['estado_id'],
-                'user_id' => $userId,
-                'tipo_gasto_id' => $request['tipo_gasto_id'],
-                'categoria_gasto_id' => $request['categoria_gasto_id'],
-                'proveedor_id' => $request['proveedor_id'],
-                'medio_pago_id' => $request['medio_pago_id'],
-                'plazo' => $request['plazo'],
-                'periodo_inicio' => $request['periodo_inicio'],
-                'periodo_termino' => $request['periodo_termino'],
-                'dia_vence' => $request['dia_vence'],
-                'total' => $request['total'],
-                'created_at' => $ahora,
-                'updated_at' => $ahora,
-                'fecha' => $request['fecha'],
-            ]);
-
-            $plazoOriginal = (int) $request['plazo'];
-            $montoCuota = ($plazoOriginal === 0) ? $request['total'] : ceil($request['total'] / $plazoOriginal);
-            $plazo = ($plazoOriginal === 0) ? 24 : $plazoOriginal;
-
-            MovimientoDetalle::insert(
-                CuotasMovimiento::filas($request->all(), $movimientoId, $userId, $plazo, $montoCuota)
-            );
-        });
+        app(CrearMovimiento::class)->ejecutar($request->validated() + $request->only([
+            'user1_porcentaje', 'user2_porcentaje', 'user3_porcentaje', 'user4_porcentaje', 'user5_porcentaje',
+        ]), Auth::id());
     }
 
     public function show($id)
@@ -140,21 +93,15 @@ class MovimientoController extends Controller
                     ->with('user', $user);
     }
 
+    /**
+     * La vista monta el componente Livewire App\Livewire\Admin\Movimiento\Copiar,
+     * que vuelve a comprobar que el movimiento sea del usuario.
+     */
     public function copiar($id)
     {
-        $user = Auth::user();
+        $dato = Movimiento::where("user_id", "=", Auth::id())->where("id", "=", $id)->firstOrFail();
 
-        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->firstOrFail();
-
-		$movDet = MovimientoDetalle::where("user_id", "=", $user->id)
-										->where("movimiento_id", "=", $dato->id)
-										->where("periodo", "=", $dato->periodo_inicio)
-										->first();
-
-        return view('admin.movimientos.copiar', $this->catalogos($user->id))
-                    ->with('dato', $dato)
-                    ->with('user', $user)
-					->with('movDet', $movDet);
+        return view('admin.movimientos.copiar')->with('id', $dato->id);
     }
 
     public function update(MovimientoRequest $request)

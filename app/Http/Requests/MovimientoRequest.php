@@ -18,25 +18,50 @@ class MovimientoRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Acepta períodos en formato AAAA-MM (input type="month") y los guarda
+     * como el primer día del mes.
+     */
+    protected function prepareForValidation(): void
+    {
+        foreach (['periodo_inicio', 'periodo_termino'] as $campo) {
+            $valor = $this->input($campo);
+            if (is_string($valor) && preg_match('/^\d{4}-\d{2}$/', $valor)) {
+                $this->merge([$campo => $valor . '-01']);
+            }
+        }
+    }
+
     public function rules()
     {
+        return self::reglas($this->user()->id) + ['id' => ['sometimes', 'integer']];
+    }
+
+    /**
+     * Reglas compartidas con el componente Livewire de copia.
+     */
+    public static function reglas(int $userId): array
+    {
+        $delUsuario = fn (string $tabla) => Rule::exists($tabla, 'id')->where('user_id', $userId);
+
         return [
-            'id' => ['sometimes', 'integer'],
-            'descripcion' => ['required', 'string', 'max:255'],
+            'descripcion' => ['required', 'string', 'max:70'],
             'estado_id' => ['required', 'integer', 'exists:estados,id'],
             // Los catálogos deben pertenecer al usuario autenticado.
-            'tipo_gasto_id' => ['required', 'integer', Rule::exists('tipo_gastos', 'id')->where('user_id', $this->user()->id)],
-            'categoria_gasto_id' => ['required', 'integer', Rule::exists('categoria_gastos', 'id')->where('user_id', $this->user()->id)],
-            'proveedor_id' => ['required', 'integer', Rule::exists('proveedores', 'id')->where('user_id', $this->user()->id)],
-            'medio_pago_id' => ['required', 'integer', Rule::exists('medio_pagos', 'id')->where('user_id', $this->user()->id)],
+            'tipo_gasto_id' => ['required', 'integer', $delUsuario('tipo_gastos')],
+            'categoria_gasto_id' => ['required', 'integer', $delUsuario('categoria_gastos')],
+            'proveedor_id' => ['required', 'integer', $delUsuario('proveedores')],
+            'medio_pago_id' => ['required', 'integer', $delUsuario('medio_pagos')],
             // Límite de cuotas: evita que un plazo enorme genere millones de INSERT.
             'plazo' => ['required', 'integer', 'between:0,120'],
             'periodo_inicio' => ['required', 'date'],
-            'periodo_termino' => ['required', 'date', 'after_or_equal:periodo_inicio'],
+            // Vacío = indefinido (la columna admite NULL).
+            'periodo_termino' => ['nullable', 'date', 'after_or_equal:periodo_inicio'],
             'dia_vence' => ['required', 'integer', 'between:1,31'],
             'total' => ['required', 'numeric', 'min:0'],
             'fecha' => ['nullable', 'date'],
-            'user1_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            // user1 es NOT NULL en movimiento_detalles.
+            'user1_porcentaje' => ['required', 'numeric', 'min:0'],
             'user2_porcentaje' => ['nullable', 'numeric', 'min:0'],
             'user3_porcentaje' => ['nullable', 'numeric', 'min:0'],
             'user4_porcentaje' => ['nullable', 'numeric', 'min:0'],
@@ -61,9 +86,9 @@ class MovimientoRequest extends FormRequest
             'medio_pago_id.required' => 'El medio de pago es obligatorio',
             'plazo.required' => 'El plazo es obligatorio',
             'periodo_inicio.required' => 'El período de inicio es obligatorio',
-            'periodo_termino.required' => 'El periodo de término es obligatorio',
-            'dia_vence.required' => 'El día de vencimiento es obligatorio',
-            'total.required' => 'El total es obligatorio'
+                        'dia_vence.required' => 'El día de vencimiento es obligatorio',
+            'total.required' => 'El total es obligatorio',
+            'user1_porcentaje.required' => 'El porcentaje del usuario principal es obligatorio'
         ];
     }
 }

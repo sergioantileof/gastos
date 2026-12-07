@@ -4,6 +4,7 @@
         @include('web.head.meta')
         @include('web.head.title')
         @include('web.head.css')
+        @livewireStyles
     </head>
     <body>
     
@@ -74,6 +75,9 @@
         
         <!-- Jquery -->
         @include('web.footer.js')
+
+        <!-- Livewire + Alpine (con arranque seguro) -->
+        @include('web.footer.livewire')
 
     </body>
 </html>
