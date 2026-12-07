@@ -63,26 +63,13 @@ class MovimientoDetalleController extends Controller
                         ->with('mesActual', $mesActual);
     }
 
+    /**
+     * La vista monta el componente Livewire EditarCuota, que comprueba que la
+     * cuota sea del usuario (antes se buscaba con "id >= idDet").
+     */
     public function edit($id, $idDet, $estado)
     {
-        $user = Auth::user();
-
-        $estados = Estado::get();
-
-        $datos = $this->datosMovimiento($id);
-
-        $datoDetalles = MovimientoDetalle::where("movimiento_detalles.user_id", "=", $user->id)
-                            ->where("movimiento_detalles.movimiento_id", "=", $id)
-                            ->where("movimiento_detalles.id", ">=", $idDet)
-							->where("movimiento_detalles.estado_id", "!=", 2)
-                            ->first();
-
-        return view('admin.movimientodetalles.edit')
-                        ->with('dato', $datos)
-                        ->with('user', $user)
-                        ->with('datoDetalles', $datoDetalles)
-                        ->with('estados', $estados)
-                        ->with('estado', $estado);
+        return view('admin.movimientodetalles.edit', compact('id', 'idDet', 'estado'));
     }
 
     public function update(Request $request)
