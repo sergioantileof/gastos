@@ -15,13 +15,6 @@ use Illuminate\Support\Facades\Session;
 
 class MovimientoDetalleController extends Controller
 {
-    /** Tipo de detalle => columna FK en movimientos. */
-    private const FILTROS_DETALLE = [
-        'tipgas' => 'tipo_gasto_id',
-        'categ'  => 'categoria_gasto_id',
-        'medpag' => 'medio_pago_id',
-    ];
-
     /** Movimiento del usuario autenticado o 404. */
     private function movimientoDelUsuario($id): Movimiento
     {
@@ -130,38 +123,20 @@ class MovimientoDetalleController extends Controller
         return view('admin.movimientodetalles.mes', compact('periodo', 'estado'));
     }
 
+    /**
+     * Cuotas del mes filtradas por tipo de gasto, categoría o medio de pago
+     * (enlaces desde "Proyección"). Lo resuelve el componente Livewire Mes.
+     */
     public function detalle($id, $tipo, $periodo)
     {
-        abort_unless(isset(self::FILTROS_DETALLE[$tipo]), 404);
+        abort_unless(isset(\App\Livewire\Admin\MovimientoDetalle\Mes::FILTROS[$tipo]), 404);
 
-        $estado = 0;
-        $user = Auth::user();
-
-        $datoDetalles = MovimientoDetalle::leftJoin("estados", "estados.id", "movimiento_detalles.estado_id")
-                            ->leftJoin("movimientos", "movimientos.id", "movimiento_detalles.movimiento_id")
-                            ->leftJoin("categoria_gastos", "categoria_gastos.id", "movimientos.categoria_gasto_id")
-                            ->leftJoin("tipo_gastos", "tipo_gastos.id", "movimientos.tipo_gasto_id")
-                            ->leftJoin("medio_pagos", "medio_pagos.id", "movimientos.medio_pago_id")
-                            ->select(
-                                        "movimiento_detalles.*"
-                                        ,"estados.descripcion as estado_descripcion"
-                                        ,"movimientos.descripcion as movimiento_descripcion"
-                                        ,"categoria_gastos.descripcion as categoria_gasto_descripcion"
-                                        ,"tipo_gastos.descripcion as tipo_gasto_descripcion"
-                                        ,"medio_pagos.descripcion as medio_pago_descripcion"
-                                    )
-                            ->where("movimiento_detalles.user_id", "=", $user->id)
-                            ->where("movimiento_detalles.periodo", "=", $periodo)
-                            ->where("movimiento_detalles.estado_id", "!=", 2)
-                            ->where("movimientos." . self::FILTROS_DETALLE[$tipo], "=", $id)
-                            ->where("movimientos.estado_id", "!=", 2)
-                            ->get();
-
-        return view('admin.movimientodetalles.mes')
-                    ->with('datoDetalles', $datoDetalles)
-                    ->with('user', $user)
-                    ->with('periodo', $periodo)
-                    ->with('estado', $estado);
+        return view('admin.movimientodetalles.mes', [
+            'periodo' => $periodo,
+            'estado' => 0,
+            'filtroTipo' => $tipo,
+            'filtroId' => (int) $id,
+        ]);
     }
 
     /**
