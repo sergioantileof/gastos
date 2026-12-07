@@ -50,7 +50,8 @@
                   <th>Medio Pago</th>
                   <th>Plazo</th>
                   <th>Total</th>
-                  <th>Estado</th>                  
+                  <th>Estado</th>
+                  <th>Fecha</th>                  
                   <th>Edit</th>
                   <th>Ver</th>
                   <th>Detalle</th>
@@ -68,6 +69,7 @@
                   <td>{{ ucwords($dato->plazo) }}</td>
                   <td>{{ ucwords($dato->total) }}</td>
                   <td>{{ ucwords($dato->estado_descripcion) }}</td>
+                  <td>{{ $dato->created_at->format('d-m-Y H:i') }}</td>
                   <td>
                     <a href="{{ url('movimientos/edit/'.$dato->id) }}" title="Post: Editar">
                       <i class="fa fa-edit"></i>
@@ -101,10 +103,11 @@
                   <th>Plazo</th>
                   <th>Total</th>
                   <th>Estado</th>
+                  <th>Fecha</th>
                   <th>Edit</th>
                   <th>Ver</th>
                   <th>Detalle</th>
-				  <th>Copiar</th>
+				          <th>Copiar</th>
                 </tr>
                 </tfoot>
               </table>
