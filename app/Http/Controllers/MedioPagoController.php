@@ -11,6 +11,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\MedioPagoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class MedioPagoController extends Controller
@@ -23,7 +24,7 @@ class MedioPagoController extends Controller
     public function index()
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = MedioPago::where("user_id", "=", $user->id)->get();
 
@@ -37,7 +38,7 @@ class MedioPagoController extends Controller
      */
     public function create()
     {
-        $user = \Auth::user();
+        $user = Auth::user();
 
         return view('admin.mediopagos.create')->with('user', $user);
     }
@@ -54,7 +55,7 @@ class MedioPagoController extends Controller
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => date('Y-m-d H:i_s'),
                 'updated_at' => date('Y-m-d H:i_s')               
             ]);
@@ -71,7 +72,7 @@ class MedioPagoController extends Controller
     public function show($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = MedioPago::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -87,7 +88,7 @@ class MedioPagoController extends Controller
     public function edit($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = MedioPago::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -103,12 +104,13 @@ class MedioPagoController extends Controller
      */
     public function update(MedioPagoRequest $request)
     {
-            MedioPago::where('id', $request['id'])->update([
+            $afectados = MedioPago::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
                 'updated_at' => NOW()
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Medio Pago: ' . ucwords($request['descripcion']));
             return redirect('mediopagos');  

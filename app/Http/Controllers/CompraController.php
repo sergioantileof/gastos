@@ -41,11 +41,17 @@ class CompraController extends Controller
 
     public function store(Request $request)
     {
+            $request->validate([
+                'fecha' => ['required', 'date'],
+                'proveedor_id' => ['required', 'integer'],
+                'estado_id' => ['required', 'integer', 'exists:estados,id'],
+            ]);
+
             Compra::insert([
                 'fecha' => $request['fecha'],
                 'proveedor_id' => $request['proveedor_id'],
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => now(),
                 'updated_at' => now()               
             ]);

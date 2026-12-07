@@ -12,6 +12,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\CategoriaGastoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class CategoriaGastoController extends Controller
@@ -24,7 +25,7 @@ class CategoriaGastoController extends Controller
     public function index()
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = CategoriaGasto::where("user_id", "=", $user->id)->get();
 
@@ -41,7 +42,7 @@ class CategoriaGastoController extends Controller
     public function create()
     {
         
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $tipoGastos = TipoGasto::where("user_id", "=", $user->id)->get();
 
@@ -61,7 +62,7 @@ class CategoriaGastoController extends Controller
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')               
             ]);
@@ -78,7 +79,7 @@ class CategoriaGastoController extends Controller
     public function show($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = CategoriaGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -94,7 +95,7 @@ class CategoriaGastoController extends Controller
     public function edit($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = CategoriaGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -110,12 +111,13 @@ class CategoriaGastoController extends Controller
      */
     public function update(CategoriaGastoRequest $request)
     {
-            CategoriaGasto::where('id', $request['id'])->update([
+            $afectados = CategoriaGasto::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
                 'updated_at' => NOW()
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Categoría Gasto: ' . ucwords($request['descripcion']));
             return redirect('categoriagastos');  

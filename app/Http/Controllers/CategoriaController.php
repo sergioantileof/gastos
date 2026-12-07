@@ -43,7 +43,7 @@ class CategoriaController extends Controller
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => now(),
                 'updated_at' => now()               
             ]);
@@ -54,19 +54,20 @@ class CategoriaController extends Controller
 
     public function edit($slug)
     {
-        $categoria = Categoria::where("slug", "=", $slug)->first();
+        $categoria = Categoria::where("user_id", Auth::id())->where("slug", "=", $slug)->firstOrFail();
 
         return view('admin.categorias.edit')->with('dato', $categoria);        
     }
 
     public function update(EstadoRequest $request)
     {
-            Categoria::where('id', $request['id'])->update([
+            $afectados = Categoria::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'estado_id' => $request['estado_id'],
                 'updated_at' => now() 
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Categoría: ' . ucwords($request['descripcion']));
             return redirect('categorias');  

@@ -20,9 +20,9 @@ class ProveedoreRequest extends FormRequest
     public function rules()
     {
         return [
-            'descripcion' => 'required',
-            'estado_id' => 'required',
-            'user_id' => 'required'
+            'descripcion' => ['required', 'string', 'max:255'],
+            'estado_id' => ['required', 'integer', 'exists:estados,id'],
+            'id' => ['sometimes', 'integer'],
         ];
     }
 

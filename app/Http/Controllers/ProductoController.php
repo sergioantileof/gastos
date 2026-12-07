@@ -51,7 +51,7 @@ class ProductoController extends Controller
                 'proveedor_id' => $request['proveedor_id'],
                 'precio' => $request['precio'],
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => now(),
                 'updated_at' => now()               
             ]);
@@ -62,14 +62,14 @@ class ProductoController extends Controller
 
     public function edit($slug)
     {
-        $producto = Producto::where("slug", "=", $slug)->first();
+        $producto = Producto::where("user_id", Auth::id())->where("slug", "=", $slug)->firstOrFail();
 
         return view('admin.productos.edit')->with('dato', $producto);        
     }
 
     public function update(EstadoRequest $request)
     {
-            Producto::where('id', $request['id'])->update([
+            $afectados = Producto::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'categoria_id' => $request['categoria_id'],
@@ -78,6 +78,7 @@ class ProductoController extends Controller
                 'estado_id' => $request['estado_id'],
                 'updated_at' => now() 
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Producto: ' . ucwords($request['descripcion']));
             return redirect('productos');  

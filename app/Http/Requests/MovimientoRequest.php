@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class MovimientoRequest extends FormRequest
 {
@@ -20,18 +21,26 @@ class MovimientoRequest extends FormRequest
     public function rules()
     {
         return [
-            'descripcion' => 'required',
-            'estado_id' => 'required',
-            'user_id' => 'required',
-            'tipo_gasto_id' => 'required',
-            'categoria_gasto_id' => 'required',
-            'proveedor_id' => 'required',
-            'medio_pago_id' => 'required',
-            'plazo' => 'required',
-            'periodo_inicio' => 'required',
-            'periodo_termino' => 'required',
-            'dia_vence' => 'required',
-            'total' => 'required'
+            'id' => ['sometimes', 'integer'],
+            'descripcion' => ['required', 'string', 'max:255'],
+            'estado_id' => ['required', 'integer', 'exists:estados,id'],
+            // Los catálogos deben pertenecer al usuario autenticado.
+            'tipo_gasto_id' => ['required', 'integer', Rule::exists('tipo_gastos', 'id')->where('user_id', $this->user()->id)],
+            'categoria_gasto_id' => ['required', 'integer', Rule::exists('categoria_gastos', 'id')->where('user_id', $this->user()->id)],
+            'proveedor_id' => ['required', 'integer', Rule::exists('proveedores', 'id')->where('user_id', $this->user()->id)],
+            'medio_pago_id' => ['required', 'integer', Rule::exists('medio_pagos', 'id')->where('user_id', $this->user()->id)],
+            // Límite de cuotas: evita que un plazo enorme genere millones de INSERT.
+            'plazo' => ['required', 'integer', 'between:0,120'],
+            'periodo_inicio' => ['required', 'date'],
+            'periodo_termino' => ['required', 'date', 'after_or_equal:periodo_inicio'],
+            'dia_vence' => ['required', 'integer', 'between:1,31'],
+            'total' => ['required', 'numeric', 'min:0'],
+            'fecha' => ['nullable', 'date'],
+            'user1_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user2_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user3_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user4_porcentaje' => ['nullable', 'numeric', 'min:0'],
+            'user5_porcentaje' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 

@@ -13,6 +13,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\UserAccesoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class UserAccesoController extends Controller
@@ -24,7 +25,7 @@ class UserAccesoController extends Controller
      */
     public function index()
     {
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = UserAcceso::leftJoin("users", "users.id", "user_accesos.user_invitado_id")
                         ->leftJoin("estados", "estados.id", "user_accesos.estado_id")
@@ -48,7 +49,7 @@ class UserAccesoController extends Controller
      */
     public function create()
     {
-        $user = \Auth::user();
+        $user = Auth::user();
         
         return view('admin.usuarioacceso.create')->with('user', $user);
     }
@@ -70,12 +71,17 @@ class UserAccesoController extends Controller
 
             $user_invitado_id = $user->id;
 
+            if( $user_invitado_id === Auth::id() ){
+                Session::flash('mensaje','No puedes invitarte a ti mismo');
+                return redirect('usuarioacceso/create');
+            }
+
             $existeInvitado = UserAcceso::where("user_invitado_id", "=", $user_invitado_id)->first();
 
             if( !$existeInvitado ){
             
                 UserAcceso::insert([
-                    'user_id' => $request['user_id'],
+                    'user_id' => Auth::id(),
                     'user_invitado_id' => $user_invitado_id,
                     'campo' => $request['campo'],
                     'estado_id' => $request['estado_id'],

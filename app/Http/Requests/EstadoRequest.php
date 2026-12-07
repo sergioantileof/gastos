@@ -24,7 +24,8 @@ class EstadoRequest extends FormRequest
     public function rules()
     {
         return [
-            'descripcion' => 'required'
+            'id' => ['sometimes', 'integer'],
+            'descripcion' => ['required', 'string', 'max:255'],
         ];
     }
 

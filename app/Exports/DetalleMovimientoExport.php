@@ -18,11 +18,14 @@ use Illuminate\Support\Facades\DB;
 class DetalleMovimientoExport implements FromCollection, WithHeadings, WithColumnFormatting, WithTitle, WithProperties, WithColumnWidths, WithStyles
 {
 	public $datos = NULL;
+	public int $userId;
 
-	public function __construct($datos){
-	
+	// El userId lo entrega el controlador (Auth::id()); ya no se lee del formulario.
+	public function __construct(array $datos, int $userId){
+
 		$this->datos = $datos;
-	
+		$this->userId = $userId;
+
 	}
 
     public function title(): string
@@ -179,7 +182,7 @@ class DetalleMovimientoExport implements FromCollection, WithHeadings, WithColum
 							)
 							->where("movimiento_detalles.periodo", ">=", $datos['periodo_inicio'])
 							->where("movimiento_detalles.periodo", "<=", $datos['periodo_termino'])
-							->where("movimientos.user_id", "=", $datos['user_id'])
+							->where("movimientos.user_id", "=", $this->userId)
                             ->orderBy("movimiento_detalles.id", "asc")
                             ->get();
 

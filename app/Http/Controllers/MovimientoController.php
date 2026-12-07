@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Helpers;
 use App\Models\Movimiento;
 use App\Models\MovimientoDetalle;
 use App\Models\UserAcceso;
@@ -11,6 +10,8 @@ use App\Models\TipoGasto;
 use App\Models\CategoriaGasto;
 use App\Models\Proveedore;
 use App\Models\MedioPago;
+use App\Support\CuotasMovimiento;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\MovimientoRequest;
 use Illuminate\Support\Facades\Auth;
@@ -19,12 +20,20 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class MovimientoController extends Controller
 {
+    /** Columnas de reparto válidas para un usuario invitado. */
+    public const CAMPOS_COMPARTIDOS = ['user2_monto', 'user3_monto', 'user4_monto', 'user5_monto'];
+
+    /** Tipo de proyección => [tabla catálogo, columna FK en movimientos, título]. */
+    private const PROYECCIONES = [
+        'categ'  => ['categoria_gastos', 'categoria_gasto_id', 'Categorías'],
+        'medpag' => ['medio_pagos', 'medio_pago_id', 'Medios de Pago'],
+        'tipgas' => ['tipo_gastos', 'tipo_gasto_id', 'Tipo de Gastos'],
+    ];
 
 	public function index()
     {
-
         $user = Auth::user();
-        
+
         $datos = Movimiento::leftJoin("estados","estados.id","movimientos.estado_id")
                         ->leftJoin("tipo_gastos","tipo_gastos.id","movimientos.tipo_gasto_id")
                         ->leftJoin("categoria_gastos","categoria_gastos.id","movimientos.categoria_gasto_id")
@@ -50,98 +59,43 @@ class MovimientoController extends Controller
     {
         $user = Auth::user();
 
-        $estados = Estado::orderBy("descripcion", "asc")->get();
-        $tipoGastos = TipoGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $categoriaGastos = CategoriaGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $proveedores = Proveedore::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $medioPagos = MedioPago::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-
-        return view('admin.movimientos.create')
-                    ->with('user', $user)
-                    ->with('estados', $estados)
-                    ->with('tipoGastos', $tipoGastos)
-                    ->with('categoriaGastos', $categoriaGastos)
-                    ->with('proveedores', $proveedores)
-                    ->with('medioPagos', $medioPagos);
+        return view('admin.movimientos.create', $this->catalogos($user->id))
+                    ->with('user', $user);
     }
 
     public function store(MovimientoRequest $request)
     {
-            Movimiento::insert([
-                'slug' => str_replace(" ", "-", $request['descripcion']),
-                'descripcion' => $request['descripcion'],
-                'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
-                'tipo_gasto_id' => $request['tipo_gasto_id'],
-                'categoria_gasto_id' => $request['categoria_gasto_id'],
-                'proveedor_id' => $request['proveedor_id'],
-                'medio_pago_id' => $request['medio_pago_id'],
-                'plazo' => $request['plazo'],
-                'periodo_inicio' => $request['periodo_inicio'],
-                'periodo_termino' => $request['periodo_termino'],
-                'dia_vence' => $request['dia_vence'],
-                'total' => $request['total'],
-                'created_at' => NOW(),
-                'updated_at' => NOW(),
-				'fecha' => $request['fecha'],				
-            ]);
+        $this->guardarMovimiento($request);
 
-            $movimiento = Movimiento::latest('id')->first();
-
-            $montoCuota = ($request['plazo'] == 0) ? $request['total'] : ceil($request['total'] / $request['plazo']);
-            
-            $plazo = ($request['plazo'] == 0) ? 24 : $request['plazo'];
-
-            for( $m = 0 ; $m < $plazo ; $m++ ){
-
-                $user1_porcentaje = $request['user1_porcentaje'];
-                $user1_monto = Helpers::distruyeGasto($montoCuota, $user1_porcentaje, true);
-
-                $user2_porcentaje = $request['user2_porcentaje'];
-                $user2_monto = Helpers::distruyeGasto($montoCuota, $user2_porcentaje);
-
-                $user3_porcentaje = $request['user3_porcentaje'];
-                $user3_monto = Helpers::distruyeGasto($montoCuota, $user3_porcentaje);
-
-                $user4_porcentaje = $request['user4_porcentaje'];
-                $user4_monto = Helpers::distruyeGasto($montoCuota, $user4_porcentaje);
-
-                $user5_porcentaje = $request['user5_porcentaje'];
-                $user5_monto = Helpers::distruyeGasto($montoCuota, $user5_porcentaje);
-
-                MovimientoDetalle::insert([
-                    'periodo' => Helpers::addPeriodo($request['periodo_inicio'], $m),
-                    'total' => $montoCuota,
-                    'user1_porcentaje' => $user1_porcentaje,
-                    'user1_monto' => $user1_monto,
-                    'user2_porcentaje' => $user2_porcentaje,
-                    'user2_monto' => $user2_monto,
-                    'user3_porcentaje' => $user3_porcentaje,
-                    'user3_monto' => $user3_monto,
-                    'user4_porcentaje' => $user4_porcentaje,
-                    'user4_monto' => $user4_monto,
-                    'user5_porcentaje' => $user5_porcentaje,
-                    'user5_monto' => $user5_monto,
-                    'movimiento_id' => $movimiento->id,
-                    'estado_id' => $request['estado_id'],
-                    'user_id' => $request['user_id'],
-                    'created_at' => NOW(),
-                    'updated_at' => NOW()              
-                ]);
-            
-            }
-            
-            Session::flash('mensaje','Se ha agregado un nuevo Movimiento: ' . ucwords($request['descripcion']));
-            return redirect('movimientos');            
+        Session::flash('mensaje','Se ha agregado un nuevo Movimiento: ' . ucwords($request['descripcion']));
+        return redirect('movimientos');
     }
 
     public function copiarStore(MovimientoRequest $request)
     {
-            Movimiento::insert([
+        $this->guardarMovimiento($request);
+
+        Session::flash('mensaje','Se ha copiado el Movimiento: ' . ucwords($request['descripcion']));
+        return redirect('movimientos');
+    }
+
+    /**
+     * Crea el movimiento y todas sus cuotas dentro de una transacción.
+     * - insertGetId evita el error de concurrencia de latest('id') (que podía
+     *   asociar las cuotas al movimiento de otro usuario).
+     * - Las cuotas se insertan con un solo INSERT.
+     */
+    private function guardarMovimiento(MovimientoRequest $request): void
+    {
+        DB::transaction(function () use ($request) {
+            $userId = Auth::id();
+            $ahora = now();
+
+            $movimientoId = Movimiento::insertGetId([
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => $userId,
                 'tipo_gasto_id' => $request['tipo_gasto_id'],
                 'categoria_gasto_id' => $request['categoria_gasto_id'],
                 'proveedor_id' => $request['proveedor_id'],
@@ -151,587 +105,163 @@ class MovimientoController extends Controller
                 'periodo_termino' => $request['periodo_termino'],
                 'dia_vence' => $request['dia_vence'],
                 'total' => $request['total'],
-                'created_at' => NOW(),
-                'updated_at' => NOW(),
-				'fecha' => $request['fecha']				
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+                'fecha' => $request['fecha'],
             ]);
 
-            $movimiento = Movimiento::latest('id')->first();
+            $plazoOriginal = (int) $request['plazo'];
+            $montoCuota = ($plazoOriginal === 0) ? $request['total'] : ceil($request['total'] / $plazoOriginal);
+            $plazo = ($plazoOriginal === 0) ? 24 : $plazoOriginal;
 
-            $montoCuota = ($request['plazo'] == 0) ? $request['total'] : ceil($request['total'] / $request['plazo']);
-            
-            $plazo = ($request['plazo'] == 0) ? 24 : $request['plazo'];
-
-            for( $m = 0 ; $m < $plazo ; $m++ ){
-
-                $user1_porcentaje = $request['user1_porcentaje'];
-                $user1_monto = Helpers::distruyeGasto($montoCuota, $user1_porcentaje, true);
-
-                $user2_porcentaje = $request['user2_porcentaje'];
-                $user2_monto = Helpers::distruyeGasto($montoCuota, $user2_porcentaje);
-
-                $user3_porcentaje = $request['user3_porcentaje'];
-                $user3_monto = Helpers::distruyeGasto($montoCuota, $user3_porcentaje);
-
-                $user4_porcentaje = $request['user4_porcentaje'];
-                $user4_monto = Helpers::distruyeGasto($montoCuota, $user4_porcentaje);
-
-                $user5_porcentaje = $request['user5_porcentaje'];
-                $user5_monto = Helpers::distruyeGasto($montoCuota, $user5_porcentaje);
-
-                MovimientoDetalle::insert([
-                    'periodo' => Helpers::addPeriodo($request['periodo_inicio'], $m),
-                    'total' => $montoCuota,
-                    'user1_porcentaje' => $user1_porcentaje,
-                    'user1_monto' => $user1_monto,
-                    'user2_porcentaje' => $user2_porcentaje,
-                    'user2_monto' => $user2_monto,
-                    'user3_porcentaje' => $user3_porcentaje,
-                    'user3_monto' => $user3_monto,
-                    'user4_porcentaje' => $user4_porcentaje,
-                    'user4_monto' => $user4_monto,
-                    'user5_porcentaje' => $user5_porcentaje,
-                    'user5_monto' => $user5_monto,
-                    'movimiento_id' => $movimiento->id,
-                    'estado_id' => $request['estado_id'],
-                    'user_id' => $request['user_id'],
-                    'created_at' => NOW(),
-                    'updated_at' => NOW()              
-                ]);
-            
-            }
-            
-            Session::flash('mensaje','Se ha copiado el Movimiento: ' . ucwords($request['descripcion']));
-            return redirect('movimientos');            
+            MovimientoDetalle::insert(
+                CuotasMovimiento::filas($request->all(), $movimientoId, $userId, $plazo, $montoCuota)
+            );
+        });
     }
 
     public function show($id)
     {
-
         $user = Auth::user();
 
-        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->first();
+        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->firstOrFail();
 
-        return view('admin.movimientos.show')->with('dato', $dato)->with('user', $user);        
-
+        return view('admin.movimientos.show')->with('dato', $dato)->with('user', $user);
     }
 
     public function edit($id)
     {
-
         $user = Auth::user();
 
-        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->first();
-        $estados = Estado::orderBy("descripcion", "asc")->get();
-        $tipoGastos = TipoGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $categoriaGastos = CategoriaGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $proveedores = Proveedore::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $medioPagos = MedioPago::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
+        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->firstOrFail();
 
-        return view('admin.movimientos.edit')
+        return view('admin.movimientos.edit', $this->catalogos($user->id))
                     ->with('dato', $dato)
-                    ->with('user', $user)
-                    ->with('estados', $estados)
-                    ->with('tipoGastos', $tipoGastos)
-                    ->with('categoriaGastos', $categoriaGastos)
-                    ->with('proveedores', $proveedores)
-                    ->with('medioPagos', $medioPagos);
-
+                    ->with('user', $user);
     }
 
     public function copiar($id)
     {
-
         $user = Auth::user();
 
-        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->first();
-        $estados = Estado::orderBy("descripcion", "asc")->get();
-        $tipoGastos = TipoGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $categoriaGastos = CategoriaGasto::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $proveedores = Proveedore::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
-        $medioPagos = MedioPago::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
+        $dato = Movimiento::where("user_id", "=", $user->id)->where("id", "=", $id)->firstOrFail();
 
-		$periodo = $dato->periodo_inicio;
-		$user_id = $dato->user_id;
-		$mov_id = $dato->id;
-
-		$movDet = MovimientoDetalle::where("user_id", "=", $user_id)
-										->where("movimiento_id", "=", $mov_id)
-										->where("periodo", "=", $periodo)
+		$movDet = MovimientoDetalle::where("user_id", "=", $user->id)
+										->where("movimiento_id", "=", $dato->id)
+										->where("periodo", "=", $dato->periodo_inicio)
 										->first();
 
-        return view('admin.movimientos.copiar')
+        return view('admin.movimientos.copiar', $this->catalogos($user->id))
                     ->with('dato', $dato)
                     ->with('user', $user)
-                    ->with('estados', $estados)
-                    ->with('tipoGastos', $tipoGastos)
-                    ->with('categoriaGastos', $categoriaGastos)
-                    ->with('proveedores', $proveedores)
-                    ->with('medioPagos', $medioPagos)
 					->with('movDet', $movDet);
-
     }
 
     public function update(MovimientoRequest $request)
     {
-            Movimiento::where('id', $request['id'])->update([
-                'slug' => str_replace(" ", "-", $request['descripcion']),
-                'descripcion' => $request['descripcion'],
-                'estado_id' => $request['estado_id'],
-                'tipo_gasto_id' => $request['tipo_gasto_id'],
-                'categoria_gasto_id' => $request['categoria_gasto_id'],
-                'proveedor_id' => $request['proveedor_id'],
-                'medio_pago_id' => $request['medio_pago_id'],
-                'plazo' => $request['plazo'],
-                'periodo_inicio' => $request['periodo_inicio'],
-                'periodo_termino' => $request['periodo_termino'],
-                'dia_vence' => $request['dia_vence'],
-                'total' => $request['total'],
-                'updated_at' => NOW()
-            ]);
-            
+            $afectados = Movimiento::where('id', $request['id'])
+                ->where('user_id', Auth::id())
+                ->update([
+                    'slug' => str_replace(" ", "-", $request['descripcion']),
+                    'descripcion' => $request['descripcion'],
+                    'estado_id' => $request['estado_id'],
+                    'tipo_gasto_id' => $request['tipo_gasto_id'],
+                    'categoria_gasto_id' => $request['categoria_gasto_id'],
+                    'proveedor_id' => $request['proveedor_id'],
+                    'medio_pago_id' => $request['medio_pago_id'],
+                    'plazo' => $request['plazo'],
+                    'periodo_inicio' => $request['periodo_inicio'],
+                    'periodo_termino' => $request['periodo_termino'],
+                    'dia_vence' => $request['dia_vence'],
+                    'total' => $request['total'],
+                    'updated_at' => NOW()
+                ]);
+
+            abort_if($afectados === 0, 404);
+
             Session::flash('mensaje','Se ha modificado el Movimiento: ' . ucwords($request['descripcion']));
-            return redirect('movimientos');  
+            return redirect('movimientos');
     }
 
+    /**
+     * Antes: dos subconsultas correlacionadas de ingresos por cada período.
+     * Ahora: los ingresos se agregan una sola vez (CTE) y se unen por período.
+     */
     public function periodos()
     {
-
         $user = Auth::user();
-        $user_id = $user->id;
-        
+
         $datos = DB::select("
-                                SELECT 
-                                 md.periodo
-                                ,SUM(md.total) as total
-                                ,SUM(md.user1_monto) as user1
-                                ,SUM(md.user2_monto) as user2
-                                ,SUM(md.user3_monto) as user3
-                                ,SUM(md.user4_monto) as user4
-                                ,SUM(md.user5_monto) as user5
-								,(SELECT SUM(ingresos.total) 
-									FROM ingresos 
-									WHERE ingresos.periodo_inicio = md.periodo 
-									AND ingresos.user_id = '$user_id' 
-									AND ingresos.estado_id IN(1, 4) ) as ingreso
-								,(round( (SELECT SUM(ingresos.total) 
-									FROM ingresos 
-									WHERE ingresos.periodo_inicio = md.periodo 
-									AND ingresos.user_id = '$user_id' 
-									AND ingresos.estado_id IN(1, 4) )::numeric - SUM(md.user1_monto)::numeric, 0)) as saldo
-                                FROM movimiento_detalles md
-                                WHERE md.periodo >= TO_CHAR(CURRENT_DATE + INTERVAL '-8 MONTH', 'YYYY-MM-01')::date
-								AND md.periodo <= TO_CHAR(CURRENT_DATE + INTERVAL '30 MONTH', 'YYYY-MM-01')::date
-                                AND md.user_id = '$user_id' 
-                                GROUP BY md.periodo
-                            ");
+            WITH ing AS (
+                SELECT periodo_inicio AS periodo, SUM(total) AS total
+                FROM ingresos
+                WHERE user_id = ?
+                AND estado_id IN (1, 4)
+                GROUP BY periodo_inicio
+            )
+            SELECT
+                 md.periodo
+                ,SUM(md.total) AS total
+                ,SUM(md.user1_monto) AS user1
+                ,SUM(md.user2_monto) AS user2
+                ,SUM(md.user3_monto) AS user3
+                ,SUM(md.user4_monto) AS user4
+                ,SUM(md.user5_monto) AS user5
+                ,ing.total AS ingreso
+                ,ROUND(ing.total::numeric - SUM(md.user1_monto)::numeric, 0) AS saldo
+            FROM movimiento_detalles md
+            LEFT JOIN ing ON ing.periodo = md.periodo
+            WHERE md.periodo >= TO_CHAR(CURRENT_DATE + INTERVAL '-8 MONTH', 'YYYY-MM-01')::date
+            AND md.periodo <= TO_CHAR(CURRENT_DATE + INTERVAL '30 MONTH', 'YYYY-MM-01')::date
+            AND md.user_id = ?
+            GROUP BY md.periodo, ing.total
+            ORDER BY md.periodo
+        ", [$user->id, $user->id]);
 
         return view('admin.movimientos.periodos')
 									->with('datos', $datos)
 									->with('user', $user);
     }
 
-    public function proyeccion($tipo)//categ y medpag y tipgas
+    /**
+     * Antes: 13 subconsultas correlacionadas por cada fila del catálogo
+     * (con 20 categorías eran 260 subconsultas). Ahora: una consulta agrupada
+     * por (catálogo, mes) y el pivote mes0..mes12 se arma en PHP.
+     */
+    public function proyeccion($tipo)
     {
+        abort_unless(isset(self::PROYECCIONES[$tipo]), 404);
 
-		$titulo = NULL;
-		
-		if( $tipo == "categ" ){
-			$titulo = "Categorías";
-		}elseif( $tipo == "medpag" ){
-			$titulo = "Medios de Pago";
-		}elseif( $tipo == "tipgas" ){
-			$titulo = "Tipo de Gastos";
-		}		
-		
+        [$tabla, $fk, $titulo] = self::PROYECCIONES[$tipo];
+
         $user = Auth::user();
-        $user_id = $user->id;
-        
-		if( $tipo == "medpag" ){
-				
-			$datos = DB::select("
-				SELECT 
-					medio_pagos.descripcion as descripcion
-					,medio_pagos.id as id
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '0 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes0
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '1 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes1
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '2 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes2
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '3 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes3
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '4 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes4
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '5 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes5
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '6 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes6
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '7 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes7
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '8 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes8
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '9 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes9
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '10 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes10
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '11 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes11
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '12 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.medio_pago_id = medio_pagos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes12				 
-				FROM medio_pagos
-				WHERE medio_pagos.user_id = '$user_id'
-				ORDER BY medio_pagos.descripcion ASC
-			");
-			
-		}elseif( $tipo == "categ" ){
 
-			$datos = DB::select("
-				SELECT 
-					categoria_gastos.descripcion as descripcion
-					,categoria_gastos.id as id
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '0 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes0
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '1 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes1
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '2 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes2
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '3 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes3
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '4 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes4
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '5 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes5
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '6 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes6
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '7 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes7			
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '8 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes8
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '9 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes9
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '10 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes10
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '11 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes11
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '12 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.categoria_gasto_id = categoria_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes12			 
-				FROM categoria_gastos
-				WHERE categoria_gastos.user_id = '$user_id'
-				ORDER BY categoria_gastos.descripcion ASC
-			");		
+        $catalogo = DB::table($tabla)
+                        ->where('user_id', $user->id)
+                        ->orderBy('descripcion')
+                        ->get(['id', 'descripcion']);
 
-		}elseif( $tipo == "tipgas" ){
+        $sumas = DB::table('movimiento_detalles as md')
+                        ->join('movimientos as m', 'm.id', '=', 'md.movimiento_id')
+                        ->where('md.user_id', $user->id)
+                        ->whereIn('md.estado_id', [1, 3, 4])
+                        ->whereRaw("md.periodo >= date_trunc('month', CURRENT_DATE)::date")
+                        ->whereRaw("md.periodo <= (date_trunc('month', CURRENT_DATE) + INTERVAL '12 month')::date")
+                        ->groupBy("m.$fk", 'mes')
+                        ->selectRaw("m.$fk AS id")
+                        ->selectRaw("((EXTRACT(YEAR FROM md.periodo) - EXTRACT(YEAR FROM CURRENT_DATE)) * 12
+                                     + EXTRACT(MONTH FROM md.periodo) - EXTRACT(MONTH FROM CURRENT_DATE))::int AS mes")
+                        ->selectRaw('SUM(md.total) AS total')
+                        ->get()
+                        ->groupBy('id');
 
-			$datos = DB::select("
-				SELECT 
-					tipo_gastos.descripcion as descripcion
-					,tipo_gastos.id as id
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '0 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes0
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '1 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes1
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '2 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes2
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '3 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes3
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '4 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes4
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '5 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes5
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '6 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes6
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '7 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes7			
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '8 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes8
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '9 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes9
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '10 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes10
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '11 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes11
-					,(SELECT 
-							SUM(movimiento_detalles.total) 
-						FROM movimiento_detalles 
-						LEFT JOIN movimientos ON(movimientos.id = movimiento_detalles.movimiento_id)
-						WHERE movimiento_detalles.periodo = TO_CHAR(CURRENT_DATE + INTERVAL '12 MONTH', 'YYYY-MM-01')::date
-						AND movimientos.tipo_gasto_id = tipo_gastos.id
-						AND movimiento_detalles.estado_id IN(1, 3, 4)
-						AND movimiento_detalles.user_id = '$user_id'
-					) as mes12				 
-				FROM tipo_gastos
-				WHERE tipo_gastos.user_id = '$user_id'
-				ORDER BY tipo_gastos.descripcion ASC
-			");	
-			
-		}
+        $datos = $catalogo->map(function ($fila) use ($sumas) {
+            $porMes = isset($sumas[$fila->id]) ? $sumas[$fila->id]->keyBy('mes') : collect();
+            for ($m = 0; $m <= 12; $m++) {
+                $fila->{"mes$m"} = isset($porMes[$m]) ? $porMes[$m]->total : null;
+            }
+            return $fila;
+        })->all();
 
         return view('admin.movimientos.proyeccion')
 						->with('datos', $datos)
@@ -742,74 +272,73 @@ class MovimientoController extends Controller
 
     public function compartidos()
     {
-
         $user = Auth::user();
 
-        $user_id = $user->id;
-
-        $userAcceso = UserAcceso::where("user_invitado_id", "=", $user_id)->first();
+        $userAcceso = UserAcceso::where("user_invitado_id", "=", $user->id)->first();
 
         $campo = "user2_monto";
+        $datoDetalles = [];
 
         if( $userAcceso ){
 
+            // "campo" se usa como nombre de columna: solo se aceptan valores conocidos.
+            abort_unless(in_array($userAcceso->campo, self::CAMPOS_COMPARTIDOS, true), 403);
+            $campo = $userAcceso->campo;
 
-        $campo = $userAcceso->campo;
-        $user_origen = $userAcceso->user_id;
-
-        $datoDetalles = MovimientoDetalle::leftJoin("movimientos", "movimientos.id", "movimiento_detalles.movimiento_id")
-                        ->leftJoin("estados", "estados.id", "movimiento_detalles.estado_id")
-                        ->select(
-                                    "movimiento_detalles.*"
-                                    ,"movimientos.descripcion"
-                                    ,"estados.descripcion as estado_descripcion"
-                                )
-                        ->where("movimiento_detalles.user_id", "=", $user_origen)
-                        ->where("movimiento_detalles.$campo", ">", 0)
-                        ->where("movimiento_detalles.periodo", "=", "2021-06-01")
-						->where("movimiento_detalles.estado_id", "!=", 2)
-                        ->get();
-        }else{
-            
-            $datoDetalles = array();
-
+            $datoDetalles = MovimientoDetalle::leftJoin("movimientos", "movimientos.id", "movimiento_detalles.movimiento_id")
+                            ->leftJoin("estados", "estados.id", "movimiento_detalles.estado_id")
+                            ->select(
+                                        "movimiento_detalles.*"
+                                        ,"movimientos.descripcion"
+                                        ,"estados.descripcion as estado_descripcion"
+                                    )
+                            ->where("movimiento_detalles.user_id", "=", $userAcceso->user_id)
+                            ->where("movimiento_detalles.$campo", ">", 0)
+                            // Antes estaba fijo en "2021-06-01".
+                            ->where("movimiento_detalles.periodo", "=", now()->startOfMonth()->toDateString())
+                            ->where("movimiento_detalles.estado_id", "!=", 2)
+                            ->get();
         }
+
         return view('admin.movimientos.compartidos')
                     ->with('datoDetalles', $datoDetalles)
                     ->with('user', $user)
                     ->with('campo', $campo);
-    }    
+    }
 
     public function exportar()
     {
-
-        $user = Auth::user();
-
         return view('admin.movimientos.exportar');
-
     }
 
-    public function exportarExcel()
+    public function exportarExcel(Request $request)
     {
-    
-        $request = Request()->all();
-        $extension = ".xlsx";
-        $informe = $request['informe'];
-        $archivo = $request['archivo'];
-        $Archivo = (empty($archivo)) ? "InformeDefault".$extension : $archivo.$extension;
+        $datos = $request->validate([
+            'informe' => ['required', 'in:movimientos,ingresos'],
+            'archivo' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\pN _.-]+$/u'],
+            'periodo_inicio' => ['required', 'date'],
+            'periodo_termino' => ['required', 'date', 'after_or_equal:periodo_inicio'],
+        ]);
 
-        if( $informe == "movimientos" ){
+        $archivo = (empty($datos['archivo']) ? "InformeDefault" : $datos['archivo']) . ".xlsx";
 
-            return Excel::download(new \App\Exports\DetalleMovimientoExport($request), $Archivo);
+        // El usuario del informe es siempre el autenticado (antes venía del formulario).
+        $export = ($datos['informe'] === "movimientos")
+            ? new \App\Exports\DetalleMovimientoExport($datos, Auth::id())
+            : new \App\Exports\DetalleIngresosExport($datos, Auth::id());
 
-        }elseif( $informe == "ingresos" ){
-
-            return Excel::download(new \App\Exports\DetalleIngresosExport($request), $Archivo);            
-
-        }
-
-
-    
+        return Excel::download($export, $archivo);
     }
-	
+
+    /** Catálogos del usuario para los formularios de alta/edición/copia. */
+    private function catalogos(int $userId): array
+    {
+        return [
+            'estados' => Estado::orderBy("descripcion", "asc")->get(),
+            'tipoGastos' => TipoGasto::where("user_id", "=", $userId)->orderBy("descripcion", "asc")->get(),
+            'categoriaGastos' => CategoriaGasto::where("user_id", "=", $userId)->orderBy("descripcion", "asc")->get(),
+            'proveedores' => Proveedore::where("user_id", "=", $userId)->orderBy("descripcion", "asc")->get(),
+            'medioPagos' => MedioPago::where("user_id", "=", $userId)->orderBy("descripcion", "asc")->get(),
+        ];
+    }
 }

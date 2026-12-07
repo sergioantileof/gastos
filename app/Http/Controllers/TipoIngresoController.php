@@ -11,6 +11,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\TipoIngresoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class TipoIngresoController extends Controller
@@ -23,7 +24,7 @@ class TipoIngresoController extends Controller
     public function index()
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = TipoIngreso::where("user_id", "=", $user->id)->get();
 
@@ -52,7 +53,7 @@ class TipoIngresoController extends Controller
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'created_at' => date('Y-m-d H:i_s'),
                 'updated_at' => date('Y-m-d H:i_s')               
             ]);
@@ -69,7 +70,7 @@ class TipoIngresoController extends Controller
     public function show($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = TipoIngreso::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -85,7 +86,7 @@ class TipoIngresoController extends Controller
     public function edit($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = TipoIngreso::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
 
@@ -101,12 +102,13 @@ class TipoIngresoController extends Controller
      */
     public function update(TipoIngresoRequest $request)
     {
-            TipoIngreso::where('id', $request['id'])->update([
+            $afectados = TipoIngreso::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'estado_id' => $request['estado_id'],
                 'updated_at' => NOW()
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Tipo de Gasto: ' . ucwords($request['descripcion']));
             return redirect('tipoingresos');  

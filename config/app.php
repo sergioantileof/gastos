@@ -18,6 +18,12 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Correos con permiso de administrador (Gate "admin"), separados por coma.
+    'admins' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', strtolower((string) env('APP_ADMINS', '')))
+    ))),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

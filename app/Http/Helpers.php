@@ -61,9 +61,10 @@ class Helpers
                 'updated_at' => date('Y-m-d H:i_s')
             ]);
 
-        }catch(Exception $e){
+        }catch(\Throwable $e){
 
-            $e->message();
+            // Antes: catch(Exception) sin "\" no capturaba nada y $e->message() no existe.
+            report($e);
 
         }
 
@@ -71,7 +72,8 @@ class Helpers
 
     public static function Ip(){
 
-        $result = $_SERVER['REMOTE_ADDR'] ;
+        // request()->ip() respeta la configuración de TrustProxies.
+        $result = request()->ip();
 
         return $result;
          
@@ -79,7 +81,7 @@ class Helpers
 
     public static function Navegador(){
 
-        $user_agent = $_SERVER['HTTP_USER_AGENT'];
+        $user_agent = (string) request()->userAgent();
         
         $navegador = "no detectado";
 

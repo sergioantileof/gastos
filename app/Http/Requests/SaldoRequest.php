@@ -19,12 +19,12 @@ class SaldoRequest extends FormRequest
     public function rules()
     {
         return [
-            'fecha' => 'required',
-            'descripcion' => 'required',
-            'institucion_id' => 'required',
-            'user_id' => 'required',
-            'estado_id' => 'required',
-            'monto' => 'required'
+            'id' => ['sometimes', 'integer'],
+            'fecha' => ['required', 'date'],
+            'descripcion' => ['required', 'string', 'max:255'],
+            'institucion_id' => ['required', 'integer', 'exists:instituciones,id'],
+            'estado_id' => ['required', 'integer', 'exists:estados,id'],
+            'monto' => ['required', 'numeric'],
         ];
     }
 

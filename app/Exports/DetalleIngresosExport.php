@@ -17,11 +17,14 @@ use Illuminate\Support\Facades\DB;
 class DetalleIngresosExport implements FromCollection, WithHeadings, WithColumnFormatting, WithTitle, WithProperties, WithColumnWidths, WithStyles
 {
 	public $datos = NULL;
+	public int $userId;
 
-	public function __construct($datos){
-	
+	// El userId lo entrega el controlador (Auth::id()); ya no se lee del formulario.
+	public function __construct(array $datos, int $userId){
+
 		$this->datos = $datos;
-	
+		$this->userId = $userId;
+
 	}
 
     public function title(): string
@@ -136,7 +139,7 @@ class DetalleIngresosExport implements FromCollection, WithHeadings, WithColumnF
 							)
 							->where("ingresos.periodo_inicio", ">=", $datos['periodo_inicio'])
 							->where("ingresos.periodo_inicio", "<=", $datos['periodo_termino'])
-							->where("ingresos.user_id", "=", $datos['user_id'])
+							->where("ingresos.user_id", "=", $this->userId)
                             ->orderBy("ingresos.id", "asc")
                             ->get();
 

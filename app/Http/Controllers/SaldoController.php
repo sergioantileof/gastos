@@ -11,6 +11,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\SaldoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class SaldoController extends Controller
@@ -23,7 +24,7 @@ class SaldoController extends Controller
     public function index()
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = Saldo::leftJoin("instituciones", "instituciones.id", "saldos.institucion_id")
                         ->leftJoin("estados", "estados.id", "saldos.estado_id")
@@ -45,7 +46,7 @@ class SaldoController extends Controller
      */
     public function create()
     {
-        $user = \Auth::user();
+        $user = Auth::user();
 
         return view('admin.saldos.create')->with('user', $user);
     }
@@ -64,7 +65,8 @@ class SaldoController extends Controller
         $variacion = 0;
         $monto = $request['monto'];
         
-        $saldo = Saldo::orderBy("fecha", "desc")->limit(1)->first();
+        // Último saldo DEL USUARIO (antes tomaba el de cualquier usuario).
+        $saldo = Saldo::where("user_id", Auth::id())->orderBy("fecha", "desc")->first();
 
         //dd($saldo);
 
@@ -73,7 +75,7 @@ class SaldoController extends Controller
             $montoAnterior = $saldo->monto;
 
             $diferencia = ceil($monto - $montoAnterior);
-            $variacion = round($diferencia / $montoAnterior, 4);
+            $variacion = ($montoAnterior != 0) ? round($diferencia / $montoAnterior, 4) : 0;
         
         }
 
@@ -81,7 +83,7 @@ class SaldoController extends Controller
                 'fecha' => $request['fecha'],
                 'descripcion' => $request['descripcion'],
                 'institucion_id' => $request['institucion_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'estado_id' => $request['estado_id'],
                 'monto' => $request['monto'],
                 'diferencia' => $diferencia,
@@ -102,11 +104,11 @@ class SaldoController extends Controller
     public function show($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
-        $dato = MedioPago::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
+        $dato = Saldo::where("user_id", "=", $user->id)->where("id", "=", $slug)->firstOrFail();
 
-        return view('admin.mediopagos.show')->with('dato', $dato)->with('user', $user);        
+        return view('admin.saldos.show')->with('dato', $dato)->with('user', $user);        
 
     }
 
@@ -118,11 +120,11 @@ class SaldoController extends Controller
     public function edit($slug)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
-        $dato = MedioPago::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
+        $dato = Saldo::where("user_id", "=", $user->id)->where("id", "=", $slug)->firstOrFail();
 
-        return view('admin.mediopagos.edit')->with('dato', $dato)->with('user', $user);
+        return view('admin.saldos.edit')->with('dato', $dato)->with('user', $user);
 
     }
 
@@ -132,17 +134,20 @@ class SaldoController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
-    public function update(MedioPagoRequest $request)
+    public function update(SaldoRequest $request)
     {
-            MedioPago::where('id', $request['id'])->update([
+            $afectados = Saldo::where('id', $request['id'])->where('user_id', Auth::id())->update([
+                'fecha' => $request['fecha'],
                 'descripcion' => $request['descripcion'],
-                'slug' => str_replace(" ", "-", $request['descripcion']),
+                'institucion_id' => $request['institucion_id'],
                 'estado_id' => $request['estado_id'],
+                'monto' => $request['monto'],
                 'updated_at' => NOW()
             ]);
-            
-            Session::flash('mensaje','Se ha modificado el Medio Pago: ' . ucwords($request['descripcion']));
-            return redirect('mediopagos');  
+            abort_if($afectados === 0, 404);
+
+            Session::flash('mensaje','Se ha modificado el Saldo: ' . $request['monto']);
+            return redirect('saldos');
     }
 
     /**

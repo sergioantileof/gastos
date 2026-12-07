@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\MovimientoDetalle;
 use App\Models\MovimientoDetalle;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;    
 
@@ -14,10 +15,12 @@ class Mes extends Component
     use WithPagination;
 
     public int $porPagina = 15;
+    // #[Locked]: el navegador no puede modificar estos valores entre peticiones.
+    #[Locked]
     public string $periodo;
+
+    #[Locked]
     public int $estado;
-    public object $user;
-    public string $operador;
 
     public function mount(string $periodo, int $estado)
     {
@@ -25,14 +28,12 @@ class Mes extends Component
         $this->estado = ($estado == 0) ? 0 : $estado;
     }
 
-    public function boot()
-    {
-        $this->user = Auth::user();
-        $this->operador = ($this->estado == 0) ? "!=": "=";
-    }
-
     public function render()
     {
+        // Antes el modelo User completo era una propiedad pública (se serializaba
+        // al navegador en cada petición). Basta con el id del usuario autenticado.
+        $userId = Auth::id();
+        $operador = ($this->estado == 0) ? "!=" : "=";
 
         $datoDetalles = MovimientoDetalle::leftJoin("estados", "estados.id", "movimiento_detalles.estado_id")
                         ->leftJoin("movimientos", "movimientos.id", "movimiento_detalles.movimiento_id")
@@ -47,9 +48,9 @@ class Mes extends Component
                                     ,"tipo_gastos.descripcion as tipo_gasto_descripcion"
                                     ,"medio_pagos.descripcion as medio_pago_descripcion"
                                 )
-                        ->where("movimiento_detalles.user_id", "=", $this->user->id)
+                        ->where("movimiento_detalles.user_id", "=", $userId)
                         ->where("movimiento_detalles.periodo", "=", $this->periodo)
-                        ->where("movimiento_detalles.estado_id", $this->operador, $this->estado)
+                        ->where("movimiento_detalles.estado_id", $operador, $this->estado)
                         ->where("movimientos.estado_id", "!=", 2)
                         //->paginate($this->porPagina);
                         ->get();

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class IngresoRequest extends FormRequest
 {
@@ -20,14 +21,14 @@ class IngresoRequest extends FormRequest
     public function rules()
     {
         return [
-            'descripcion' => 'required',
-            'estado_id' => 'required',
-            'user_id' => 'required',
-            'tipo_ingreso_id' => 'required',
-            'proveedor_id' => 'required',
-            'plazo' => 'required',
-            'periodo_inicio' => 'required',
-            'total' => 'required'
+            'id' => ['sometimes', 'integer'],
+            'descripcion' => ['required', 'string', 'max:255'],
+            'estado_id' => ['required', 'integer', 'exists:estados,id'],
+            'tipo_ingreso_id' => ['required', 'integer', Rule::exists('tipo_ingresos', 'id')->where('user_id', $this->user()->id)],
+            'proveedor_id' => ['required', 'integer', Rule::exists('proveedores', 'id')->where('user_id', $this->user()->id)],
+            'plazo' => ['required', 'integer', 'between:0,120'],
+            'periodo_inicio' => ['required', 'date'],
+            'total' => ['required', 'numeric', 'min:0'],
         ];
     }
 

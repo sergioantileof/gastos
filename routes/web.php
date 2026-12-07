@@ -36,6 +36,14 @@ Route::get('estudio', [App\Http\Controllers\HomeController::class, 'estudio'])->
 Route::get('blog', [App\Http\Controllers\HomeController::class, 'blog'])->name('blog');
 Route::get('contacto', [App\Http\Controllers\HomeController::class, 'contacto'])->name('contacto');
 
+// Formatos válidos para los parámetros de ruta (cualquier otra cosa responde 404).
+Route::pattern('id', '[0-9]+');
+Route::pattern('idDet', '[0-9]+');
+Route::pattern('estado', '[0-9]+');
+Route::pattern('mediopago', '[0-9]+');
+Route::pattern('periodo', '[0-9]{4}-?[0-9]{2}-?[0-9]{2}');
+Route::pattern('tipo', '[a-z]+');
+
 Route::middleware(['auth:sanctum', config('jetstream.auth_session'),'verified'])->prefix('configuraciones')->group(function () {
 
     Route::get('/', [App\Http\Controllers\ConfiguracionController::class, 'index'])->name('configuraciones');
@@ -95,10 +103,13 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'),'verified'])
 
     Route::get('/', [App\Http\Controllers\EstadoController::class, 'index'])->name('estados');
     Route::get('show/{slug}', [App\Http\Controllers\EstadoController::class, 'show'])->name('estados.detalle');
-    Route::get('create', [App\Http\Controllers\EstadoController::class, 'create'])->name('estados.crear');  
-    Route::get('edit/{slug}', [App\Http\Controllers\EstadoController::class, 'edit'])->name('estados.editar');
-    Route::post('store', [App\Http\Controllers\EstadoController::class, 'store']);
-    Route::post('update', [App\Http\Controllers\EstadoController::class, 'update']);    
+    // Los estados son globales (todos los usuarios los comparten): solo administradores.
+    Route::middleware('can:admin')->group(function () {
+        Route::get('create', [App\Http\Controllers\EstadoController::class, 'create'])->name('estados.crear');
+        Route::get('edit/{slug}', [App\Http\Controllers\EstadoController::class, 'edit'])->name('estados.editar');
+        Route::post('store', [App\Http\Controllers\EstadoController::class, 'store']);
+        Route::post('update', [App\Http\Controllers\EstadoController::class, 'update']);
+    });
 
 });
 
@@ -167,7 +178,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'),'verified'])
     Route::post('store', [App\Http\Controllers\MovimientoController::class, 'store']);
     Route::post('update', [App\Http\Controllers\MovimientoController::class, 'update']);    
 
-    Route::get('copiar/{id}', [App\Http\Controllers\MovimientoController::class, 'copiar'])->name('movimientos.editar');
+    Route::get('copiar/{id}', [App\Http\Controllers\MovimientoController::class, 'copiar'])->name('movimientos.copiar');
     Route::post('copiarStore', [App\Http\Controllers\MovimientoController::class, 'copiarStore']);
 	
     Route::get('periodos', [App\Http\Controllers\MovimientoController::class, 'periodos'])->name('movimientos.periodos');
@@ -175,7 +186,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'),'verified'])
     Route::get('compartidos', [App\Http\Controllers\MovimientoController::class, 'compartidos'])->name('movimientos.compartidos');
 
     Route::get('exportar', [App\Http\Controllers\MovimientoController::class, 'exportar'])->name('movimientos.exportar');
-    Route::post('exportarExcel', [App\Http\Controllers\MovimientoController::class, 'exportarExcel']);
+    Route::post('exportarExcel', [App\Http\Controllers\MovimientoController::class, 'exportarExcel'])->middleware('throttle:10,1');
 
 });
 
@@ -228,7 +239,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'),'verified'])
                 ->name('movimientodetalles.modificar');
 	Route::post('updateModificar', [App\Http\Controllers\MovimientoDetalleController::class, 'updateModificar']);
 
-    Route::get('detalle/{id}/{tipo}/{periodo}', [App\Http\Controllers\MovimientoDetalleController::class, 'detalle'])->name('movimientos.detalle');
+    Route::get('detalle/{id}/{tipo}/{periodo}', [App\Http\Controllers\MovimientoDetalleController::class, 'detalle'])->name('movimientodetalles.detalleTipo');
 
 });
 

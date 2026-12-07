@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Controllers\MovimientoController;
+use Illuminate\Validation\Rule;
 
 class UserAccesoRequest extends FormRequest
 {
@@ -24,10 +26,10 @@ class UserAccesoRequest extends FormRequest
     public function rules()
     {
         return [
-            'user_invitado_id' => 'required|email',
-            'campo' => 'required',
-            'estado_id' => 'required',
-            'user_id' => 'required'
+            'user_invitado_id' => ['required', 'email'],
+            // Se usa como nombre de columna en "compartidos": solo valores conocidos.
+            'campo' => ['required', Rule::in(MovimientoController::CAMPOS_COMPARTIDOS)],
+            'estado_id' => ['required', 'integer', 'exists:estados,id'],
         ];
     }
 

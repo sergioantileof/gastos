@@ -18,6 +18,7 @@ use Illuminate\Foundation\Validations\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\IngresoRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 
@@ -31,7 +32,7 @@ class IngresoController extends Controller
     public function index()
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
         
         $datos = Ingreso::leftJoin("estados","estados.id","ingresos.estado_id")
                         ->leftJoin("tipo_ingresos","tipo_ingresos.id","ingresos.tipo_ingreso_id")
@@ -43,7 +44,7 @@ class IngresoController extends Controller
                                     ,"proveedores.descripcion as proveedor_descripcion"
                                 )
                         ->where("ingresos.user_id", "=", $user->id)
-                        ->where("ingresos.periodo_inicio", ">=", DB::Raw("DATE_FORMAT(CURDATE(), '%Y-%m-01')"))
+                        ->where("ingresos.periodo_inicio", ">=", now()->startOfMonth()->toDateString())
                         ->get();
 
         return view('admin.ingresos.index')->with('datos', $datos)->with('user', $user);
@@ -56,7 +57,7 @@ class IngresoController extends Controller
      */
     public function create()
     {
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $estados = Estado::orderBy("descripcion", "asc")->get();
         $tipoIngresos = TipoIngreso::where("user_id", "=", $user->id)->orderBy("descripcion", "asc")->get();
@@ -77,27 +78,29 @@ class IngresoController extends Controller
      */
     public function store(IngresoRequest $request)
     {
-		$plazo = ($request['plazo'] == 0) ? 24 : $request['plazo'];
-		
-        for( $m = 0 ; $m < $plazo ; $m++ ){
-			
-            Ingreso::insert([
+        $plazo = ((int) $request['plazo'] === 0) ? 24 : (int) $request['plazo'];
+        $ahora = now();
+
+        // Un solo INSERT con todas las cuotas en vez de uno por mes.
+        $filas = [];
+        for ($m = 0; $m < $plazo; $m++) {
+            $filas[] = [
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'estado_id' => $request['estado_id'],
-                'user_id' => $request['user_id'],
+                'user_id' => Auth::id(),
                 'tipo_ingreso_id' => $request['tipo_ingreso_id'],
                 'proveedor_id' => $request['proveedor_id'],
                 'periodo_inicio' => Helpers::addPeriodo($request['periodo_inicio'], $m),
                 'total' => $request['total'],
-                'created_at' => NOW(),
-                'updated_at' => NOW()
-            ]);
-			
-		}
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ];
+        }
+        Ingreso::insert($filas);
 
-            Session::flash('mensaje','Se ha agregado un nuevo Ingreso: ' . ucwords($request['descripcion']));
-            return redirect('ingresos');            
+        Session::flash('mensaje','Se ha agregado un nuevo Ingreso: ' . ucwords($request['descripcion']));
+        return redirect('ingresos');
     }
 
     /**
@@ -109,7 +112,7 @@ class IngresoController extends Controller
     public function show($id)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = Ingreso::where("user_id", "=", $user->id)->where("id", "=", $id)->first();
 
@@ -126,7 +129,7 @@ class IngresoController extends Controller
     public function edit($id)
     {
 
-        $user = \Auth::user();
+        $user = Auth::user();
 
         $dato = Ingreso::where("user_id", "=", $user->id)->where("id", "=", $id)->first();
         $estados = Estado::orderBy("descripcion", "asc")->get();
@@ -151,7 +154,7 @@ class IngresoController extends Controller
      */
     public function update(IngresoRequest $request)
     {
-            Ingreso::where('id', $request['id'])->update([
+            $afectados = Ingreso::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'slug' => str_replace(" ", "-", $request['descripcion']),
                 'descripcion' => $request['descripcion'],
                 'estado_id' => $request['estado_id'],
@@ -161,6 +164,7 @@ class IngresoController extends Controller
                 'total' => $request['total'],
                 'updated_at' => NOW()
             ]);
+            abort_if($afectados === 0, 404);
             
             Session::flash('mensaje','Se ha modificado el Ingreso: ' . ucwords($request['descripcion']));
             return redirect('ingresos');  
