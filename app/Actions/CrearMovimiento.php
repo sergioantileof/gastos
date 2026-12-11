@@ -43,6 +43,7 @@ class CrearMovimiento
                 'created_at' => $ahora,
                 'updated_at' => $ahora,
                 'fecha' => $datos['fecha'] ?? null,
+                'referencia_externa' => $datos['referencia_externa'] ?? null,
             ]);
 
             $plazo = (int) $datos['plazo'];
