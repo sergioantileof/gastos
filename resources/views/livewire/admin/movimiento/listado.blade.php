@@ -39,7 +39,7 @@
         .mcl-kpi--oscuro small { color:#94a3b8; }
 
         .mcl-panel { background:#fff; border:1px solid var(--borde); border-radius:16px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
-        .mcl-filtros { display:grid; grid-template-columns:minmax(220px,2fr) repeat(3, minmax(140px,1fr)) auto; gap:10px; padding:16px; border-bottom:1px solid var(--borde); }
+        .mcl-filtros { display:grid; grid-template-columns:minmax(200px,2fr) repeat(4, minmax(130px,1fr)) auto; gap:10px; padding:16px; border-bottom:1px solid var(--borde); }
         @media (max-width: 991px) { .mcl-filtros { grid-template-columns:1fr 1fr; } .mcl-filtros .mcl-buscar { grid-column:1 / -1; } }
         .mcl-input { width:100%; height:40px; padding:0 12px; border:1px solid #d1d5db; border-radius:10px; background:#fff; font-size:14px; color:var(--texto); box-shadow:none; }
         .mcl-input:focus { outline:none; border-color:var(--acento); box-shadow:0 0 0 3px rgba(79,70,229,.15); }
@@ -163,11 +163,15 @@
                        value="{{ $buscar }}" wire:model.live.debounce.350ms="buscar" autocomplete="off" maxlength="70">
                 <kbd>/</kbd>
             </div>
-            <select name="categoria" class="mcl-input" wire:model.live="categoria" aria-label="Categoría">
-                <option value="">Todas las categorías</option>
-                @foreach($f['categorias'] as $c)
-                    <option value="{{ $c->id }}" @selected((string) $categoria === (string) $c->id)>{{ ucwords($c->descripcion) }}</option>
+            <select name="tipo" class="mcl-input" wire:model.live="tipo" aria-label="Tipo de gasto">
+                <option value="">Todos los tipos</option>
+                @foreach($f['tipos'] as $t)
+                    <option value="{{ $t->id }}" @selected((string) $tipo === (string) $t->id)>{{ ucwords($t->descripcion) }}</option>
                 @endforeach
+            </select>
+            <select name="categoria" class="mcl-input" wire:model.live="categoria" aria-label="Categoría">
+                <option value="">{{ $tipo === '' ? 'Todas las categorías' : 'Todas las categorías del tipo' }}</option>
+                @include('admin.partials.opciones-categoria', ['grupos' => $f['gruposCategoria'], 'seleccionada' => $categoria])
             </select>
             <select name="medio" class="mcl-input" wire:model.live="medio" aria-label="Medio de pago">
                 <option value="">Todos los medios de pago</option>
@@ -210,7 +214,7 @@
         </div>
 
         {{-- Tabla --}}
-        <div class="mcl-tabla-wrap" wire:loading.class="mcl-cargando" wire:target="buscar,categoria,medio,estado,vigencia,porPagina,ordenarPor,limpiarFiltros,gotoPage,nextPage,previousPage">
+        <div class="mcl-tabla-wrap" wire:loading.class="mcl-cargando" wire:target="buscar,tipo,categoria,medio,estado,vigencia,porPagina,ordenarPor,limpiarFiltros,gotoPage,nextPage,previousPage">
             @if($movimientos->isEmpty())
                 <div class="mcl-vacio">
                     <i class="fa fa-inbox"></i>

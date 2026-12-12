@@ -67,7 +67,7 @@
                 <div class="ui-panel-cuerpo">
                     <div class="ui-filas">
                         <x-ui.campo etiqueta="Tipo de gasto" nombre="tipo_gasto_id"><x-ui.select nombre="tipo_gasto_id" :opciones="$tipoGastos" :valor="$dato->tipo_gasto_id" required /></x-ui.campo>
-                        <x-ui.campo etiqueta="Categoría" nombre="categoria_gasto_id"><x-ui.select nombre="categoria_gasto_id" :opciones="$categoriaGastos" :valor="$dato->categoria_gasto_id" required /></x-ui.campo>
+                        <x-ui.campo etiqueta="Categoría" nombre="categoria_gasto_id"><x-ui.select-categoria :categorias="$categoriaGastos" :tipos="$tipoGastos" :tipo="$dato->tipo_gasto_id" :valor="$dato->categoria_gasto_id" required /></x-ui.campo>
                         <x-ui.campo etiqueta="Proveedor" nombre="proveedor_id"><x-ui.select nombre="proveedor_id" :opciones="$proveedores" :valor="$dato->proveedor_id" required /></x-ui.campo>
                         <x-ui.campo etiqueta="Medio de pago" nombre="medio_pago_id"><x-ui.select nombre="medio_pago_id" :opciones="$medioPagos" :valor="$dato->medio_pago_id" required /></x-ui.campo>
                     </div>

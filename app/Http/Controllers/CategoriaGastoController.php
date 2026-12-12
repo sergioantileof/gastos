@@ -27,7 +27,10 @@ class CategoriaGastoController extends Controller
 
         $user = Auth::user();
         
-        $datos = CategoriaGasto::where("user_id", "=", $user->id)->get();
+        $datos = CategoriaGasto::with('tipoGasto:id,descripcion')
+                    ->where("user_id", "=", $user->id)
+                    ->orderBy('descripcion')
+                    ->get();
 
         return view('admin.categoriagastos.index')
                     ->with('datos', $datos)
@@ -44,9 +47,10 @@ class CategoriaGastoController extends Controller
         
         $user = Auth::user();
 
-        $tipoGastos = TipoGasto::where("user_id", "=", $user->id)->get();
-
         return view('admin.categoriagastos.create')
+                    ->with('tipoGastos', $this->tipoGastos($user->id))
+                    // Permite llegar desde un tipo: categoriagastos/create?tipo=3
+                    ->with('tipoInicial', request()->integer('tipo') ?: null)
                     ->with('user', $user);
     }
 
@@ -61,6 +65,7 @@ class CategoriaGastoController extends Controller
             CategoriaGasto::insert([
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
+                'tipo_gasto_id' => $request['tipo_gasto_id'],
                 'estado_id' => $request['estado_id'],
                 'user_id' => Auth::id(),
                 'created_at' => date('Y-m-d H:i:s'),
@@ -81,7 +86,8 @@ class CategoriaGastoController extends Controller
 
         $user = Auth::user();
 
-        $dato = CategoriaGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
+        $dato = CategoriaGasto::with('tipoGasto:id,descripcion,slug')
+                    ->where("user_id", "=", $user->id)->where("slug", "=", $slug)->firstOrFail();
 
         return view('admin.categoriagastos.show')->with('dato', $dato)->with('user', $user);        
 
@@ -97,9 +103,12 @@ class CategoriaGastoController extends Controller
 
         $user = Auth::user();
 
-        $dato = CategoriaGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
+        $dato = CategoriaGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->firstOrFail();
 
-        return view('admin.categoriagastos.edit')->with('dato', $dato)->with('user', $user);
+        return view('admin.categoriagastos.edit')
+                    ->with('dato', $dato)
+                    ->with('tipoGastos', $this->tipoGastos($user->id))
+                    ->with('user', $user);
 
     }
 
@@ -114,6 +123,7 @@ class CategoriaGastoController extends Controller
             $afectados = CategoriaGasto::where('id', $request['id'])->where('user_id', Auth::id())->update([
                 'descripcion' => $request['descripcion'],
                 'slug' => str_replace(" ", "-", $request['descripcion']),
+                'tipo_gasto_id' => $request['tipo_gasto_id'],
                 'estado_id' => $request['estado_id'],
                 'updated_at' => NOW()
             ]);
@@ -131,5 +141,10 @@ class CategoriaGastoController extends Controller
     public function destroy($id)
     {
         //
+    }
+
+    private function tipoGastos(int $userId)
+    {
+        return TipoGasto::where('user_id', $userId)->orderBy('descripcion')->get(['id', 'descripcion']);
     }
 }

@@ -72,7 +72,8 @@ class TipoGastoController extends Controller
 
         $user = Auth::user();
 
-        $dato = TipoGasto::where("user_id", "=", $user->id)->where("slug", "=", $slug)->first();
+        $dato = TipoGasto::with(['categorias' => fn ($q) => $q->orderBy('descripcion')])
+                    ->where("user_id", "=", $user->id)->where("slug", "=", $slug)->firstOrFail();
 
         return view('admin.tipogastos.show')->with('dato', $dato)->with('user', $user);        
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Support\CategoriasPorTipo;
 use Illuminate\Validation\Rule;
 
 class MovimientoRequest extends FormRequest
@@ -34,7 +35,7 @@ class MovimientoRequest extends FormRequest
 
     public function rules()
     {
-        $reglas = self::reglas($this->user()->id) + ['id' => ['sometimes', 'integer']];
+        $reglas = self::reglas($this->user()->id, $this->input('tipo_gasto_id')) + ['id' => ['sometimes', 'integer']];
 
         // Al editar (hay id) el formulario no trae el reparto: no es obligatorio.
         if ($this->filled('id')) {
@@ -46,8 +47,9 @@ class MovimientoRequest extends FormRequest
 
     /**
      * Reglas compartidas con el componente Livewire de copia.
+     * $tipoGastoId: tipo elegido; la categoría debe pertenecer a ese tipo.
      */
-    public static function reglas(int $userId): array
+    public static function reglas(int $userId, $tipoGastoId = null): array
     {
         $delUsuario = fn (string $tabla) => Rule::exists($tabla, 'id')->where('user_id', $userId);
 
@@ -56,7 +58,8 @@ class MovimientoRequest extends FormRequest
             'estado_id' => ['required', 'integer', 'exists:estados,id'],
             // Los catálogos deben pertenecer al usuario autenticado.
             'tipo_gasto_id' => ['required', 'integer', $delUsuario('tipo_gastos')],
-            'categoria_gasto_id' => ['required', 'integer', $delUsuario('categoria_gastos')],
+            // La categoría depende del tipo de gasto (o aún no tiene tipo).
+            'categoria_gasto_id' => ['required', 'integer', CategoriasPorTipo::regla($userId, $tipoGastoId)],
             'proveedor_id' => ['required', 'integer', $delUsuario('proveedores')],
             'medio_pago_id' => ['required', 'integer', $delUsuario('medio_pagos')],
             // Límite de cuotas: evita que un plazo enorme genere millones de INSERT.
@@ -89,6 +92,7 @@ class MovimientoRequest extends FormRequest
             'user_id.required' => 'El usuario es obligatorio',
             'tipo_gasto_id.required' => 'El tipo de gasto es obligatorio',
             'categoria_gasto_id.required' => 'La categoría del gasto es obligatoria',
+            'categoria_gasto_id.exists' => CategoriasPorTipo::MENSAJE,
             'proveedor_id.required' => 'El proveedor es obligatorio',
             'medio_pago_id.required' => 'El medio de pago es obligatorio',
             'plazo.required' => 'El plazo es obligatorio',

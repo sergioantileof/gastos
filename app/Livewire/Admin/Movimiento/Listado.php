@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Admin\Movimiento;
 
-use App\Models\CategoriaGasto;
+use App\Support\CategoriasPorTipo;
 use App\Models\Estado;
 use App\Models\MedioPago;
 use App\Models\Movimiento;
@@ -36,6 +36,9 @@ class Listado extends Component
 
     #[Url(as: 'buscar', except: '')]
     public $buscar = '';
+
+    #[Url(as: 'tipo', except: '')]
+    public $tipo = '';
 
     #[Url(as: 'categoria', except: '')]
     public $categoria = '';
@@ -78,9 +81,18 @@ class Listado extends Component
         $this->resetPage();
     }
 
+    /** Al cambiar el tipo, la categoría filtrada se descarta si no es de ese tipo. */
+    public function updatedTipo(): void
+    {
+        if ($this->categoria !== ''
+            && ! CategoriasPorTipo::compatible($this->filtros['categorias'], $this->categoria, $this->tipo)) {
+            $this->categoria = '';
+        }
+    }
+
     public function limpiarFiltros(): void
     {
-        $this->reset('buscar', 'categoria', 'medio', 'estado', 'vigencia');
+        $this->reset('buscar', 'tipo', 'categoria', 'medio', 'estado', 'vigencia');
         $this->resetPage();
     }
 
@@ -95,7 +107,7 @@ class Listado extends Component
         if (! in_array($this->dir, ['asc', 'desc'], true)) $this->dir = 'desc';
         if (! in_array($this->vigencia, self::VIGENCIAS, true)) $this->vigencia = 'vigentes';
         if (! in_array($this->porPagina, self::POR_PAGINA, true)) $this->porPagina = 15;
-        foreach (['categoria', 'medio', 'estado'] as $f) {
+        foreach (['tipo', 'categoria', 'medio', 'estado'] as $f) {
             if (! is_scalar($this->$f) || ($this->$f !== '' && ! ctype_digit((string) $this->$f))) $this->$f = '';
         }
         $this->buscar = mb_substr(trim($this->buscar), 0, 70);
@@ -117,6 +129,7 @@ class Listado extends Component
                 ->whereNull('movimientos.periodo_termino')
                 ->orWhere('movimientos.periodo_termino', '>=', $mesActual)))
             ->when($this->vigencia === 'terminados', fn ($q) => $q->where('movimientos.periodo_termino', '<', $mesActual))
+            ->when($this->tipo !== '', fn ($q) => $q->where('movimientos.tipo_gasto_id', (int) $this->tipo))
             ->when($this->categoria !== '', fn ($q) => $q->where('movimientos.categoria_gasto_id', (int) $this->categoria))
             ->when($this->medio !== '', fn ($q) => $q->where('movimientos.medio_pago_id', (int) $this->medio))
             ->when($this->estado !== '', fn ($q) => $q->where('movimientos.estado_id', (int) $this->estado))
@@ -156,9 +169,13 @@ class Listado extends Component
     public function filtros(): array
     {
         $uid = Auth::id();
+        $tiposYCategorias = CategoriasPorTipo::catalogo($uid);
 
         return [
-            'categorias' => CategoriaGasto::where('user_id', $uid)->orderBy('descripcion')->get(['id', 'descripcion']),
+            'tipos' => $tiposYCategorias['tipos'],
+            'categorias' => $tiposYCategorias['categorias'],
+            // Categorías que se ofrecen según el tipo filtrado.
+            'gruposCategoria' => CategoriasPorTipo::grupos($tiposYCategorias['tipos'], $tiposYCategorias['categorias'], $this->tipo),
             'medios' => MedioPago::where('user_id', $uid)->orderBy('descripcion')->get(['id', 'descripcion']),
             'estados' => Estado::where('id', '!=', 2)->orderBy('id')->get(['id', 'descripcion']),
         ];
@@ -171,11 +188,11 @@ class Listado extends Component
      */
     public function urlCon(array $cambios = []): string
     {
-        $defectos = ['buscar' => '', 'categoria' => '', 'medio' => '', 'estado' => '', 'vigencia' => 'vigentes',
+        $defectos = ['buscar' => '', 'tipo' => '', 'categoria' => '', 'medio' => '', 'estado' => '', 'vigencia' => 'vigentes',
                      'orden' => 'fecha', 'dir' => 'desc', 'por_pagina' => 15, 'page' => 1];
 
         $valores = array_merge([
-            'buscar' => $this->buscar, 'categoria' => $this->categoria, 'medio' => $this->medio,
+            'buscar' => $this->buscar, 'tipo' => $this->tipo, 'categoria' => $this->categoria, 'medio' => $this->medio,
             'estado' => $this->estado, 'vigencia' => $this->vigencia, 'orden' => $this->orden,
             'dir' => $this->dir, 'por_pagina' => $this->porPagina, 'page' => $this->getPage(),
         ], $cambios);
@@ -193,7 +210,7 @@ class Listado extends Component
 
     public function hayFiltros(): bool
     {
-        return $this->buscar !== '' || $this->categoria !== '' || $this->medio !== ''
+        return $this->buscar !== '' || $this->tipo !== '' || $this->categoria !== '' || $this->medio !== ''
             || $this->estado !== '' || $this->vigencia !== 'vigentes';
     }
 

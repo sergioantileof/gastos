@@ -78,8 +78,79 @@
         filtrar();
     }
 
+
+    /*
+     * Select de categoría dependiente del tipo de gasto:
+     * <select data-ui-categorias='[{"id":1,"texto":"Luz","tipo":2},…]' data-ui-tipo="tipo_gasto_id">
+     *  - Al cambiar el tipo, muestra sus categorías (+ las "Sin tipo asignado").
+     *  - Si la categoría elegida no es del nuevo tipo, se limpia.
+     *  - Al elegir una categoría con tipo, completa el select de tipo.
+     */
+    function iniciarCategorias(sel) {
+        var tipoSel = document.getElementById(sel.getAttribute('data-ui-tipo'));
+        var categorias;
+        try { categorias = JSON.parse(sel.getAttribute('data-ui-categorias') || '[]'); } catch (e) { return; }
+        if (!tipoSel) return;
+        var vacio = sel.getAttribute('data-ui-vacio') || 'Elegir…';
+
+        function nombreTipo(id) {
+            for (var i = 0; i < tipoSel.options.length; i++) {
+                if (tipoSel.options[i].value === String(id)) return tipoSel.options[i].text;
+            }
+            return null;
+        }
+        function opcion(c, elegida) {
+            var o = document.createElement('option');
+            o.value = String(c.id); o.text = c.texto; o.selected = String(c.id) === elegida;
+            return o;
+        }
+        function grupo(etiqueta, lista, elegida) {
+            var g = document.createElement('optgroup'); g.label = etiqueta;
+            lista.forEach(function (c) { g.appendChild(opcion(c, elegida)); });
+            return g;
+        }
+        function armar() {
+            var tipo = tipoSel.value, elegida = sel.value;
+            var sinTipo = categorias.filter(function (c) { return c.tipo === null; });
+            var compatible = !elegida || categorias.some(function (c) {
+                return String(c.id) === elegida && (c.tipo === null || !tipo || String(c.tipo) === tipo);
+            });
+            if (!compatible) elegida = '';
+
+            sel.innerHTML = '';
+            var primera = document.createElement('option');
+            primera.value = ''; primera.text = tipo ? vacio : vacio + ' (o elige primero el tipo)';
+            sel.appendChild(primera);
+
+            if (tipo) {
+                categorias.filter(function (c) { return String(c.tipo) === tipo; })
+                    .forEach(function (c) { sel.appendChild(opcion(c, elegida)); });
+            } else {
+                var orden = [];
+                categorias.forEach(function (c) { if (c.tipo !== null && orden.indexOf(c.tipo) < 0) orden.push(c.tipo); });
+                orden.sort(function (a, b) { return String(nombreTipo(a)).localeCompare(String(nombreTipo(b)), 'es'); });
+                orden.forEach(function (t) {
+                    sel.appendChild(grupo(nombreTipo(t) || 'Tipo ' + t, categorias.filter(function (c) { return c.tipo === t; }), elegida));
+                });
+            }
+            if (sinTipo.length) sel.appendChild(grupo('Sin tipo asignado', sinTipo, elegida));
+            sel.value = elegida;
+        }
+
+        tipoSel.addEventListener('change', armar);
+        sel.addEventListener('change', function () {
+            var elegida = sel.value;
+            var cat = categorias.filter(function (c) { return String(c.id) === elegida; })[0];
+            if (cat && cat.tipo !== null && String(cat.tipo) !== tipoSel.value) {
+                tipoSel.value = String(cat.tipo);
+                armar();
+            }
+        });
+    }
+
     function iniciar() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-ui-tabla]'), iniciarTabla);
+        Array.prototype.forEach.call(document.querySelectorAll('select[data-ui-categorias]'), iniciarCategorias);
 
         // La tecla "/" lleva al primer buscador de la página.
         document.addEventListener('keydown', function (e) {

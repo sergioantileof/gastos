@@ -39,6 +39,7 @@
             margin-bottom:20px; font-size:14.5px; border:1px solid; }
 .ui-aviso--ok { background:var(--ok-suave); border-color:#a7f3d0; color:#065f46; }
 .ui-aviso--error { background:var(--error-suave); border-color:#fecaca; color:#991b1b; }
+.ui-aviso--info { background:#fffbeb; border-color:#fde68a; color:#92400e; justify-content:flex-start; }
 .ui-aviso button { background:none; border:0; color:inherit; font-size:20px; line-height:1; cursor:pointer; opacity:.7; }
 
 /* Indicadores */

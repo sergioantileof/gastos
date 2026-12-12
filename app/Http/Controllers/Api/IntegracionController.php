@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Support\CategoriasPorTipo;
 use Illuminate\Validation\Rule;
 
 /** API para que otros sistemas consulten los catálogos y registren gastos (movimientos). */
@@ -26,7 +27,8 @@ class IntegracionController extends Controller
 
         return response()->json([
             'tipo_gastos'      => $lista('tipo_gastos'),
-            'categoria_gastos' => $lista('categoria_gastos'),
+            // Cada categoría indica su tipo_gasto_id (null = sirve para cualquier tipo).
+            'categoria_gastos' => DB::table('categoria_gastos')->where('user_id', $uid)->orderBy('descripcion')->get(['id', 'descripcion', 'tipo_gasto_id']),
             'medio_pagos'      => $lista('medio_pagos'),
             'proveedores'      => $lista('proveedores'),
             'estados'          => Estado::orderBy('id')->get(['id', 'descripcion']),
@@ -50,7 +52,7 @@ class IntegracionController extends Controller
             'dia_vence'          => ['nullable', 'integer', 'between:1,31'],
             'estado_id'          => ['nullable', 'integer', 'exists:estados,id'],
             'tipo_gasto_id'      => ['required', 'integer', $delUsuario('tipo_gastos')],
-            'categoria_gasto_id' => ['required', 'integer', $delUsuario('categoria_gastos')],
+            'categoria_gasto_id' => ['required', 'integer', CategoriasPorTipo::regla($uid, $request->input('tipo_gasto_id'))],
             'medio_pago_id'      => ['required', 'integer', $delUsuario('medio_pagos')],
             'proveedor_id'       => ['nullable', 'integer', $delUsuario('proveedores')],
             'proveedor_nombre'   => ['nullable', 'string', 'max:120'],
@@ -59,7 +61,7 @@ class IntegracionController extends Controller
             'user3_porcentaje'   => ['nullable', 'numeric', 'min:0'],
             'user4_porcentaje'   => ['nullable', 'numeric', 'min:0'],
             'user5_porcentaje'   => ['nullable', 'numeric', 'min:0'],
-        ])->after(function ($v) use ($request) {
+        ], ['categoria_gasto_id.exists' => CategoriasPorTipo::MENSAJE])->after(function ($v) use ($request) {
             if (!$request->filled('proveedor_id') && !trim((string) $request->input('proveedor_nombre'))) {
                 $v->errors()->add('proveedor_id', 'Indica proveedor_id o proveedor_nombre.');
             }

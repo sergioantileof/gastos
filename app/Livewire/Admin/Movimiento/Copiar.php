@@ -3,14 +3,13 @@
 namespace App\Livewire\Admin\Movimiento;
 
 use App\Actions\CrearMovimiento;
+use App\Support\CategoriasPorTipo;
 use App\Http\Requests\MovimientoRequest;
-use App\Models\CategoriaGasto;
 use App\Models\Estado;
 use App\Models\MedioPago;
 use App\Models\Movimiento;
 use App\Models\MovimientoDetalle;
 use App\Models\Proveedore;
-use App\Models\TipoGasto;
 use App\Support\Participantes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -133,6 +132,11 @@ class Copiar extends Component
             $this->{"user{$u}_porcentaje"} = self::numero($valor);
         }
 
+        // Gastos antiguos pueden tener una categoría de otro tipo: se deja vacía para elegirla de nuevo.
+        if (! CategoriasPorTipo::compatible($this->catalogos['categoriaGastos'], $this->categoria_gasto_id, $this->tipo_gasto_id)) {
+            $this->categoria_gasto_id = '';
+        }
+
         if ($this->user1_porcentaje === '') {
             $this->user1_porcentaje = '100';
         }
@@ -140,7 +144,7 @@ class Copiar extends Component
 
     public function guardar()
     {
-        $reglas = MovimientoRequest::reglas(Auth::id());
+        $reglas = MovimientoRequest::reglas(Auth::id(), $this->tipo_gasto_id);
         // En este formulario los períodos son meses (AAAA-MM).
         $reglas['periodo_inicio'] = ['required', 'date_format:Y-m'];
         $reglas['periodo_termino'] = ['nullable', 'date_format:Y-m', 'after_or_equal:periodo_inicio'];
@@ -167,15 +171,43 @@ class Copiar extends Component
         return $this->redirect(url('movimientos'));
     }
 
+    /** Al cambiar el tipo, la categoría elegida se descarta si no pertenece al nuevo tipo. */
+    public function updatedTipoGastoId(): void
+    {
+        if ($this->categoria_gasto_id !== ''
+            && ! CategoriasPorTipo::compatible($this->catalogos['categoriaGastos'], $this->categoria_gasto_id, $this->tipo_gasto_id)) {
+            $this->categoria_gasto_id = '';
+        }
+        $this->resetValidation(['tipo_gasto_id', 'categoria_gasto_id']);
+    }
+
+    /** Elegir primero la categoría completa su tipo de gasto. */
+    public function updatedCategoriaGastoId(): void
+    {
+        $tipo = CategoriasPorTipo::tipoDe($this->catalogos['categoriaGastos'], $this->categoria_gasto_id);
+        if ($tipo !== null && (string) $tipo !== (string) $this->tipo_gasto_id) {
+            $this->tipo_gasto_id = (string) $tipo;
+        }
+        $this->resetValidation(['tipo_gasto_id', 'categoria_gasto_id']);
+    }
+
+    /** Grupos de categorías que se muestran según el tipo elegido. */
+    #[Computed]
+    public function gruposCategoria(): array
+    {
+        return CategoriasPorTipo::grupos($this->catalogos['tipoGastos'], $this->catalogos['categoriaGastos'], $this->tipo_gasto_id);
+    }
+
     #[Computed]
     public function catalogos(): array
     {
         $userId = Auth::id();
         $lista = fn ($modelo) => $modelo::where('user_id', $userId)->orderBy('descripcion')->get(['id', 'descripcion']);
+        $tiposYCategorias = CategoriasPorTipo::catalogo($userId);
 
         return [
-            'tipoGastos' => $lista(TipoGasto::class),
-            'categoriaGastos' => $lista(CategoriaGasto::class),
+            'tipoGastos' => $tiposYCategorias['tipos'],
+            'categoriaGastos' => $tiposYCategorias['categorias'],
             'proveedores' => $lista(Proveedore::class),
             'medioPagos' => $lista(MedioPago::class),
             'estados' => Estado::orderBy('id')->get(['id', 'descripcion']),
@@ -203,6 +235,7 @@ class Copiar extends Component
             'between.numeric' => 'Debe estar entre :min y :max.',
             'max.string' => 'Máximo :max caracteres.',
             'exists' => 'La opción elegida no es válida.',
+            'categoria_gasto_id.exists' => CategoriasPorTipo::MENSAJE,
             'date' => 'Fecha no válida.',
             'date_format' => 'Usa el formato AAAA-MM.',
             'periodo_termino.after_or_equal' => 'Debe ser igual o posterior al período de inicio.',

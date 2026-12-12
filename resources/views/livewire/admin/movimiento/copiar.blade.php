@@ -256,9 +256,32 @@
             <div class="mcp-card">
                 <h2><i class="fa fa-tags"></i> Clasificación</h2>
                 <div class="mcp-filas">
+                    {{-- Tipo (padre) → categoría (hija): al cambiar el tipo se recargan las categorías. --}}
+                    <div class="mcp-campo" wire:key="sel-tipo_gasto_id">
+                        <label for="mcp-tipo_gasto_id">Tipo de gasto</label>
+                        <select id="mcp-tipo_gasto_id" name="tipo_gasto_id" class="mcp-input @error('tipo_gasto_id') is-error @enderror" wire:model.live="tipo_gasto_id">
+                            <option value="">Elegir…</option>
+                            @foreach($cat['tipoGastos'] as $op)
+                                <option value="{{ $op->id }}" @selected((string) $tipo_gasto_id === (string) $op->id)>{{ ucwords($op->descripcion) }}</option>
+                            @endforeach
+                        </select>
+                        @error('tipo_gasto_id') <div class="mcp-error"><i class="fa fa-exclamation-circle"></i> {{ $message }}</div> @enderror
+                    </div>
+                    <div class="mcp-campo" wire:key="sel-categoria_gasto_id">
+                        <label for="mcp-categoria_gasto_id">Categoría</label>
+                        @php $grupos = $this->gruposCategoria; $propias = count($grupos[''] ?? []); @endphp
+                        <select id="mcp-categoria_gasto_id" name="categoria_gasto_id" class="mcp-input @error('categoria_gasto_id') is-error @enderror"
+                                wire:model.live="categoria_gasto_id" wire:loading.attr="disabled" wire:target="tipo_gasto_id">
+                            <option value="">{{ $tipo_gasto_id === '' ? 'Elegir… (o elige primero el tipo)' : 'Elegir…' }}</option>
+                            @include('admin.partials.opciones-categoria', ['grupos' => $grupos, 'seleccionada' => $categoria_gasto_id])
+                        </select>
+                        @if($errors->has('categoria_gasto_id'))
+                            <div class="mcp-error"><i class="fa fa-exclamation-circle"></i> {{ $errors->first('categoria_gasto_id') }}</div>
+                        @elseif($tipo_gasto_id !== '' && $propias === 0)
+                            <div class="mcp-ayuda">Este tipo aún no tiene categorías. <a href="{{ url('categoriagastos/create?tipo=' . (int) $tipo_gasto_id) }}" target="_blank" rel="noopener">Crear una</a></div>
+                        @endif
+                    </div>
                     @foreach([
-                        ['tipo_gasto_id', 'Tipo de gasto', $cat['tipoGastos']],
-                        ['categoria_gasto_id', 'Categoría', $cat['categoriaGastos']],
                         ['proveedor_id', 'Proveedor', $cat['proveedores']],
                         ['medio_pago_id', 'Medio de pago', $cat['medioPagos']],
                     ] as [$campo, $titulo, $opciones])
